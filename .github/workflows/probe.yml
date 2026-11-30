@@ -4,12 +4,17 @@ name: probe
 on:
   workflow_dispatch:
     inputs:
+      target:
+        description: "검증 대상"
+        type: choice
+        options: [naver, apartner]
+        default: naver
       url:
-        description: "호출할 목록 API URL"
-        required: true
+        description: "naver: 호출할 목록 API URL"
+        required: false
         default: "https://apis.naver.com/cafe-web/cafe-boardlist-api/v1/cafes/24780932/menus/94/articles?page=1&pageSize=15&sortBy=TIME&viewType=L"
       use_cookie:
-        description: "Secrets의 PROBE_COOKIE를 함께 보낼지 여부"
+        description: "naver: Secrets의 PROBE_COOKIE를 함께 보낼지 여부"
         type: boolean
         default: false
 
@@ -21,9 +26,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Probe
+      - name: Probe Naver
+        if: inputs.target == 'naver'
         env:
           PROBE_URL: ${{ inputs.url }}
           PROBE_COOKIE: ${{ inputs.use_cookie && secrets.PROBE_COOKIE || '' }}
           PROBE_HEADERS: ${{ secrets.PROBE_HEADERS }}
         run: python spikes/probe_http.py
+      - name: Probe Apartner
+        if: inputs.target == 'apartner'
+        env:
+          APARTNER_ID: ${{ secrets.APARTNER_ID }}
+          APARTNER_PASSWD: ${{ secrets.APARTNER_PASSWD }}
+        run: |
+          pip install -q httpx
+          printf 'APARTNER_ID=%s\nAPARTNER_PASSWD=%s\n' "$APARTNER_ID" "$APARTNER_PASSWD" > .env
+          python spikes/check_apartner.py
