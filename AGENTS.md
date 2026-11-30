@@ -112,7 +112,7 @@ tests/
 - 쿠키(`NID_AUT`, `NID_SES`), 아파트너 토큰, Supabase 키 등 민감 정보는 하드코딩 금지 (`.env` 및 GitHub Secrets 사용, `.env`는 `.gitignore`).
 - **Supabase 키 분리:** Actions는 `service_role` 키, 공기계 봇은 `anon` 키 + RLS(큐 조회·상태 갱신·heartbeat만 허용). 공기계에 `service_role` 키를 두지 않는다.
 - 로그에 작성자명·본문·토큰을 출력하지 않는다 (필요 시 마스킹).
-- **예외 분리:** `BusinessError`(파싱 실패, 설정 오류 등)와 `SystemError`(네트워크, 401/403 인증 만료 등)를 구분한다.
+- **예외 분리:** `BusinessError`(파싱 실패, 설정 오류 등)와 `ExternalSystemError`(네트워크, 401/403 인증 만료 등)를 구분한다. (내장 `SystemError`와 이름 충돌을 피한다)
 - **관리자 에러 알림:** 동일 에러 키(소스+에러유형)는 `error_alert_log` 기준 6시간에 1회만 발송하고, 복구 시 "복구됨" 알림을 1회 보낸다.
 
 ## 8. 환경변수

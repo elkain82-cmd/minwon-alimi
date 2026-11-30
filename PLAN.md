@@ -40,7 +40,7 @@
 
 ## 6단계. Collector 구현
 - `NaverCafeCollector`, `ApartnerCollector` (0단계에서 확인한 API 기준, 응답 샘플은 개인정보 제거 후 fixture로 저장)
-- 401/403 → `SystemError`, 파싱 실패 → `BusinessError`
+- 401/403 → `ExternalSystemError`, 파싱 실패 → `BusinessError`
 - 완료 조건: fixture 기반 테스트 통과, 로컬에서 실제 수집 → 큐 적재 확인
 
 ## 7단계. 메신저봇R 스크립트
