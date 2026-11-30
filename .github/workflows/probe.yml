@@ -1,0 +1,31 @@
+# 0단계 검증 전용: 해외 IP(GitHub 러너)에서 목록 API가 호출되는지 확인한다. 검증 후 삭제한다.
+name: probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "naver 또는 apartner"
+        required: true
+        default: naver
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Probe Naver
+        if: inputs.target == 'naver'
+        env:
+          PROBE_URL: ${{ secrets.PROBE_NAVER_URL }}
+          PROBE_COOKIE: ${{ secrets.PROBE_NAVER_COOKIE }}
+        run: python spikes/probe_http.py
+      - name: Probe Apartner
+        if: inputs.target == 'apartner'
+        env:
+          PROBE_URL: ${{ secrets.PROBE_APARTNER_URL }}
+          PROBE_HEADERS: ${{ secrets.PROBE_APARTNER_HEADERS }}
+        run: python spikes/probe_http.py

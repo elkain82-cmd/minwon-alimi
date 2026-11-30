@@ -1,0 +1,140 @@
+# AGENTS.md - 민원알리미 (minwon-alimi) 개발 가이드
+
+## 1. 프로젝트 개요
+- **프로젝트명:** 민원알리미 (`minwon-alimi`)
+- **목표:** 네이버 카페 및 아파트너의 민원 게시판 새 글을 주기적으로(목표 10분) 수집하여 무료로 알림(카카오톡 등)을 발송한다.
+- **비용 원칙:** 실행(GitHub Actions, public 저장소), 큐/상태(Supabase Free Tier), 발송(카카오 API / 메신저봇R) 모두 0원 구성을 유지한다.
+- **확장성:** 코드 수정 없이 `config/routing_rules.json` 설정만으로 원하는 방/채널로 알림을 라우팅한다.
+
+### 1-1. 알려진 제약 (설계 시 항상 고려)
+- **스케줄 지연:** GitHub Actions `schedule`은 최선 노력(best-effort) 실행이다. 10~30분 이상 지연·누락될 수 있으므로 "10분 보장"을 전제로 로직을 짜지 않는다 (누락 구간이 생겨도 다음 실행에서 따라잡아야 한다).
+- **예약 실행 비활성화:** public 저장소는 60일간 활동이 없으면 예약 워크플로우가 비활성화된다. 운영 가이드에 재활성화 절차를 둔다.
+- **public 저장소:** 코드·로그가 공개된다. 상태(state)는 저장소에 커밋하지 않고 Supabase에 저장하며, 로그에 개인정보·민감정보를 출력하지 않는다.
+- **해외 IP:** Actions 러너는 해외 IP이므로 네이버/아파트너에서 차단·쿠키 조기 만료가 발생할 수 있다. 인증 실패는 정상 시나리오로 취급하고 처리한다.
+- **비공식 연동:** 네이버 카페 내부 API와 메신저봇R은 비공식이다. 사양 변경·계정 제재 위험이 있으므로 연동부는 반드시 어댑터로 격리한다.
+- **카카오 공식 API 한계:** "나에게 보내기"/친구 대상만 가능하며 단톡방 발송은 불가. 단톡방은 메신저봇R 경로로만 지원한다.
+
+## 2. 기술 스택 및 환경
+- **Language:** Python 3.11+ (수집·라우팅), JavaScript/Rhino (메신저봇R 스크립트)
+- **HTTP Client:** `httpx` (경량 API 호출 우선, Selenium 지양)
+- **Test:** `pytest`, `pytest-mock`, `respx`(httpx 모킹) — 사용자 규칙의 Jest/Vitest는 Python 프로젝트 특성상 pytest로 대체한다.
+- **Scheduler:** GitHub Actions (`cron: '*/10 * * * *'`, UTC 기준), `concurrency` 그룹으로 중복 실행 방지
+- **Queue / State:** Supabase REST API (`notification_queue`, `collector_state`, `bot_heartbeat`, `error_alert_log` 테이블)
+- **Timezone:** 저장은 UTC(ISO 8601, tz-aware), 메시지 표시는 KST(Asia/Seoul)
+
+## 3. 아키텍처 원칙 (Clean Architecture)
+
+의존 방향: `entrypoints → usecases → domain ← ports ← infrastructure`
+(Domain은 어떤 외부 라이브러리·Infrastructure에도 의존하지 않는다.)
+
+### 3-1. 디렉터리 구조
+```
+src/
+  domain/            # 순수 모델·규칙 (I/O 없음)
+    post.py          # Post (불변 dataclass)
+    routing.py       # RoutingRule, 라우팅 판단 로직
+    message.py       # 메시지 포맷팅(요약 100자, KST 변환)
+    errors.py        # BusinessError 계열
+  ports/             # 인터페이스 (ABC / Protocol)
+    collector.py     # CollectorPort.fetch_recent_posts() -> list[Post]
+    notifier.py      # NotifierPort.send(message, target) -> SendResult
+    state_repo.py    # StateRepository (본 글 ID 조회/저장)
+    alert.py         # AdminAlertPort
+  usecases/
+    collect_and_dispatch.py   # 수집 → 신규 판별 → 라우팅 → 발송 → 상태 저장
+  infrastructure/
+    collectors/      # NaverCafeCollector, ApartnerCollector
+    notifiers/       # SupabaseQueueNotifier, KakaoMemoNotifier
+    repositories/    # SupabaseStateRepository
+    config/          # routing_rules.json 로더 + 스키마 검증
+  entrypoints/
+    run.py           # 의존성 조립(Composition Root) 후 UseCase 실행
+bot/
+  messenger_bot_r.js # 공기계 폴링·발송 스크립트
+config/
+  routing_rules.json
+  routing_rules.schema.json
+tests/
+  unit/ integration/ fixtures/
+```
+
+### 3-2. 계층별 책임
+1. **Domain**
+   - `Post`: `source`, `post_id`, `title`, `author`, `content_summary`, `url`, `created_at`(UTC).
+   - 라우팅 판단(`source`, `keywords`, `exclude_keywords`, 매칭 대상 필드)과 메시지 포맷팅은 Domain의 순수 함수로 둔다.
+2. **UseCase (`CollectAndDispatch`)**
+   - Port에만 의존. 소스별 수집 실패는 격리하여 다른 소스 처리를 계속한다.
+   - 상태 저장은 발송(큐 적재) 성공 이후에 수행한다 (at-least-once + 큐 UNIQUE 제약으로 중복 제거).
+3. **Infrastructure**
+   - Collector: 브라우저 `User-Agent` 필수, 상세 본문 수집 시 1~2초 지연, 타임아웃·재시도(지수 백오프) 설정.
+   - 외부 응답(JSON/HTML)은 Infrastructure에서 `Post`로 변환하며 외부 DTO를 Domain으로 넘기지 않는다.
+4. **Entrypoint**
+   - 환경변수 로딩, 의존성 조립, 종료 코드 결정만 담당. 비즈니스 로직 금지.
+
+## 4. 신규 글 판별 및 중복 방지
+- `last_id` 단일 비교 대신, 최근 N개(기본 30)를 가져와 `collector_state`의 "최근 본 ID 집합"과 대조한다 (삭제·순서 변경·누락 실행 대응).
+- **첫 실행(부트스트랩):** 해당 소스의 상태가 없으면 현재 글 ID만 저장하고 알림은 보내지 않는다.
+- `notification_queue`에 `UNIQUE(source, post_id, target_id)` 제약을 둔다. 중복 INSERT는 충돌 무시(`on_conflict` + `ignore-duplicates`)로 처리한다.
+
+## 5. 라우팅 설정 (`config/routing_rules.json`)
+- 실행 시작 시 JSON Schema로 검증하고, 실패 시 발송 없이 관리자 알림 후 종료한다.
+- 예시:
+```json
+{
+  "targets": {
+    "apt_group": { "type": "messenger_bot_r", "room": "우리아파트 민원방" },
+    "admin_me":  { "type": "kakao_memo" }
+  },
+  "rules": [
+    {
+      "name": "주차 민원",
+      "source": "naver_cafe",
+      "match_fields": ["title", "content_summary"],
+      "keywords": ["주차", "차량"],
+      "exclude_keywords": ["공지"],
+      "targets": ["apt_group"]
+    },
+    { "name": "전체", "source": "*", "keywords": [], "targets": ["admin_me"] }
+  ],
+  "quiet_hours": { "start": "23:00", "end": "07:00", "mode": "defer" }
+}
+```
+- `keywords`가 비어 있으면 해당 소스의 모든 글에 매칭. 매칭은 대소문자·공백 정규화 후 부분 일치.
+
+## 6. 큐 처리 (메신저봇R)
+- 상태: `PENDING → PROCESSING → SENT` / 실패 시 `FAILED`.
+- 봇은 항목을 가져갈 때 `PENDING`인 행만 `PROCESSING`으로 조건부 업데이트하여 선점(중복 발송 방지)한다.
+- 컬럼: `retry_count`, `locked_at`, `last_error`. `PROCESSING`이 10분 이상 지속되면 `PENDING`으로 복구, `retry_count >= 3`이면 `FAILED`.
+- 봇은 주기적으로 `bot_heartbeat`를 갱신한다. Collector 실행 시 heartbeat가 30분 이상 끊겼거나 `PENDING`이 임계치 이상 쌓이면 관리자 알림.
+- 한 번에 많은 글이 몰리면(예: 5건 초과) 묶음 메시지로 발송한다.
+
+## 7. 보안 및 운영 규칙
+- 쿠키(`NID_AUT`, `NID_SES`), 아파트너 토큰, Supabase 키 등 민감 정보는 하드코딩 금지 (`.env` 및 GitHub Secrets 사용, `.env`는 `.gitignore`).
+- **Supabase 키 분리:** Actions는 `service_role` 키, 공기계 봇은 `anon` 키 + RLS(큐 조회·상태 갱신·heartbeat만 허용). 공기계에 `service_role` 키를 두지 않는다.
+- 로그에 작성자명·본문·토큰을 출력하지 않는다 (필요 시 마스킹).
+- **예외 분리:** `BusinessError`(파싱 실패, 설정 오류 등)와 `SystemError`(네트워크, 401/403 인증 만료 등)를 구분한다.
+- **관리자 에러 알림:** 동일 에러 키(소스+에러유형)는 `error_alert_log` 기준 6시간에 1회만 발송하고, 복구 시 "복구됨" 알림을 1회 보낸다.
+
+## 8. 환경변수
+| 이름 | 사용처 |
+|---|---|
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Actions |
+| `NAVER_NID_AUT`, `NAVER_NID_SES`, `NAVER_CAFE_ID`, `NAVER_MENU_ID` | Naver Collector |
+| `APARTNER_TOKEN`, `APARTNER_BOARD_ID` | Apartner Collector |
+| `KAKAO_REST_API_KEY`, `KAKAO_REFRESH_TOKEN` | Kakao Notifier |
+| `ADMIN_ALERT_TARGET` | 관리자 알림 대상 target 키 |
+
+## 9. 개발 워크플로우
+- **TDD:** 테스트 먼저 작성 (성공·실패·엣지 케이스). 외부 HTTP는 `respx`, Port는 mock/fake로 대체한다. 실제 응답 샘플은 개인정보를 제거해 `tests/fixtures/`에 둔다.
+- 로컬 실행: `python -m src.entrypoints.run --dry-run` (발송 없이 라우팅 결과만 출력).
+- 커밋 메시지는 한국어(UTF-8, PowerShell에서는 파일 + `git commit -F`), PR 제목은 영어.
+- 작업 완료 시 `STATE.md`(현재 상태)와 `PLAN.md`(다음 계획)를 갱신하고, 노션 작업 DB에도 동일 내용을 기록한다.
+
+### 9-1. STATE.md / PLAN.md 형식
+```
+## YYYY-MM-DD
+- 완료: ...
+- 진행 중: ...
+- 이슈/결정: ...
+- 다음: ...
+```

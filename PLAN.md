@@ -1,0 +1,60 @@
+# PLAN.md - 민원알리미 진행 계획
+
+진행 원칙
+- 위험한 것부터 확인한다: 비공식 연동(네이버, 아파트너, 메신저봇R)이 실제로 되는지 0단계에서 먼저 검증한다.
+- 외부 연동 없이 끝낼 수 있는 부분(Domain, UseCase)을 먼저 TDD로 완성하고, 연동은 그 뒤에 어댑터로 붙인다.
+- 각 단계는 "완료 조건"을 만족해야 다음 단계로 넘어간다. 단계 시작 전 설계 확인, 종료 후 STATE.md와 노션 작업 DB를 갱신한다.
+
+## 0단계. 사전 검증 (사용자 작업 포함)
+| # | 작업 | 담당 | 완료 조건 |
+|---|---|---|---|
+| 0-1 | GitHub public 저장소 생성 | 사용자 | 저장소 URL 확보 |
+| 0-2 | Supabase 프로젝트 생성 | 사용자 | URL, anon 키, service_role 키 확보 |
+| 0-3 | 네이버 카페 글 목록 API 확인 | 사용자 + 에이전트 | 개발자도구에서 목록 API URL 확인, 로컬과 GitHub Actions(해외 IP) 양쪽에서 쿠키로 호출 성공 |
+| 0-4 | 아파트너 게시판 API·토큰 확인 | 사용자 + 에이전트 | 목록 API URL과 토큰 획득 방법, 토큰 유효기간 파악 |
+| 0-5 | 공기계 메신저봇R 동작 확인 | 사용자 | 테스트 스크립트로 지정 단톡방에 메시지 발송 성공 |
+
+> 0-3이 GitHub Actions에서 막히면 수집 실행 위치를 다시 정해야 하므로, 1단계 이후 작업보다 먼저 확인한다.
+
+## 1단계. 프로젝트 골격
+- `pyproject.toml`, pytest/respx/ruff 설정, `AGENTS.md` 3-1 디렉터리 구조, `.gitignore`, `.env.example`
+- 완료 조건: `pytest` 실행 시 빈 테스트 통과, lint 통과
+
+## 2단계. Domain (TDD)
+- `Post`, `RoutingRule` 매칭(키워드, 제외 키워드, 매칭 필드, `*` 소스), 메시지 포맷팅(100자 요약, KST 표시, 묶음 메시지)
+- 완료 조건: 성공·실패·엣지 케이스 테스트 통과, 외부 라이브러리 의존 없음
+
+## 3단계. 라우팅 설정
+- `routing_rules.schema.json`, 로더, 검증 실패 시 `BusinessError`
+- 완료 조건: 정상/잘못된 설정 파일 테스트 통과
+
+## 4단계. Ports + UseCase + dry-run 실행
+- Port 인터페이스, `CollectAndDispatch`(신규 판별, 첫 실행 부트스트랩, 소스별 실패 격리), fake 어댑터로 테스트
+- `python -m src.entrypoints.run --dry-run`
+- 완료 조건: fake 수집기로 dry-run 시 라우팅 결과가 출력됨 (외부 연동 없이 전체 흐름 동작)
+
+## 5단계. Supabase 연동
+- 테이블 SQL(`notification_queue`, `collector_state`, `bot_heartbeat`, `error_alert_log`), UNIQUE 제약, RLS 정책
+- `SupabaseStateRepository`, `SupabaseQueueNotifier`
+- 완료 조건: 로컬 실행으로 큐에 PENDING 적재, 같은 글 재실행 시 중복 적재 안 됨
+
+## 6단계. Collector 구현
+- `NaverCafeCollector`, `ApartnerCollector` (0단계에서 확인한 API 기준, 응답 샘플은 개인정보 제거 후 fixture로 저장)
+- 401/403 → `SystemError`, 파싱 실패 → `BusinessError`
+- 완료 조건: fixture 기반 테스트 통과, 로컬에서 실제 수집 → 큐 적재 확인
+
+## 7단계. 메신저봇R 스크립트
+- 큐 폴링, PENDING → PROCESSING 선점, 발송 후 SENT, 재시도·FAILED, 오래된 PROCESSING 복구, heartbeat 갱신
+- 완료 조건: 큐에 넣은 메시지가 단톡방에 1회만 발송되고 SENT로 바뀜
+
+## 8단계. 관리자 알림
+- 에러 알림(6시간 중복 억제), 복구 알림, heartbeat 끊김·PENDING 적체 감시
+- 완료 조건: 쿠키를 일부러 망가뜨렸을 때 알림 1회, 복구 시 "복구됨" 1회
+
+## 9단계. GitHub Actions 배포
+- 워크플로우(cron `*/10`, `workflow_dispatch`, `concurrency`), Secrets 등록
+- 완료 조건: 예약 실행으로 실제 새 글 알림이 단톡방에 도착
+
+## 10단계. 안정화 (1주)
+- 지연·누락·쿠키 만료 주기 관찰, 운영 가이드 보완, 트러블슈팅 기록
+- 완료 조건: 1주간 누락 없이 동작, 운영 가이드로 쿠키 갱신 절차 재현 가능
