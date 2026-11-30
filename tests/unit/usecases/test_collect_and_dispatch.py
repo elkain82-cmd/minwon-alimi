@@ -78,6 +78,35 @@ class TestBootstrap:
         assert set(state.save_seen_ids.call_args.args[1]) == {"1", "2"}
         assert report.sources[0].status is SourceStatus.BOOTSTRAPPED
 
+    def test_collector_is_told_source_is_uninitialized(self, mocker, state, notifier, alert):
+        state.get_seen_ids.return_value = None
+        collector = make_collector(mocker, "apartner")
+
+        build([collector], state, notifier, alert).execute(NOON_KST)
+
+        collector.fetch_recent_posts.assert_called_once_with(None)
+
+
+class TestKnownIds:
+    def test_collector_receives_seen_ids_so_it_can_skip_details(
+        self, mocker, state, notifier, alert
+    ):
+        state.get_seen_ids.return_value = ["2", "1"]
+        collector = make_collector(mocker, "apartner")
+
+        build([collector], state, notifier, alert).execute(NOON_KST)
+
+        collector.fetch_recent_posts.assert_called_once_with(frozenset({"1", "2"}))
+
+    def test_state_read_failure_skips_fetch(self, mocker, state, notifier, alert):
+        state.get_seen_ids.side_effect = ExternalSystemError("supabase down")
+        collector = make_collector(mocker, "apartner")
+
+        report = build([collector], state, notifier, alert).execute(NOON_KST)
+
+        collector.fetch_recent_posts.assert_not_called()
+        assert report.sources[0].status is SourceStatus.FAILED
+
 
 class TestDispatch:
     def test_sends_only_unseen_posts_and_saves_state(

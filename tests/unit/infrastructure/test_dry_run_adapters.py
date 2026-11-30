@@ -33,7 +33,7 @@ class TestSampleCollector:
         collectors = {c.source: c for c in load_sample_collectors(SAMPLE)}
 
         assert set(collectors) == {"naver_cafe", "apartner"}
-        posts = collectors["naver_cafe"].fetch_recent_posts()
+        posts = collectors["naver_cafe"].fetch_recent_posts(None)
         assert len(posts) == 3
         assert posts[0].created_at.utcoffset().total_seconds() == 0
 

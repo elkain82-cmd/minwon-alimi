@@ -36,7 +36,7 @@ src/
     message.py       # 메시지 포맷팅(요약 100자, KST 변환)
     errors.py        # BusinessError 계열
   ports/             # 인터페이스 (ABC / Protocol)
-    collector.py     # CollectorPort.fetch_recent_posts() -> list[Post]
+    collector.py     # CollectorPort.fetch_recent_posts(known_ids) -> list[Post] (None=미초기화)
     notifier.py      # NotifierPort.send(message, target) -> SendResult
     state_repo.py    # StateRepository (본 글 ID 조회/저장)
     alert.py         # AdminAlertPort
@@ -123,8 +123,9 @@ tests/
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Actions (secret key `sb_secret_…`, 브라우저 User-Agent로 보내면 거부됨) |
 | `SUPABASE_ANON_KEY` | 공기계 봇 (publishable key, RPC `claim_notifications`·`complete_notification`·`record_heartbeat`만 허용) |
 | `SUPABASE_DB_PASSWORD` | 로컬 마이그레이션 적용 전용 (Session pooler 접속, Actions·공기계에 두지 않음) |
-| `NAVER_NID_AUT`, `NAVER_NID_SES`, `NAVER_CAFE_ID`, `NAVER_MENU_ID` | Naver Collector |
-| `APARTNER_ID`, `APARTNER_PASSWD` | Apartner Collector (`POST /v2/sign/in` → `ci_session` 쿠키) |
+| `NAVER_CAFE_ID`, `NAVER_MENU_ID` | Naver Collector (카페 **숫자** ID와 게시판 ID, 필수) |
+| `NAVER_NID_AUT`, `NAVER_NID_SES` | Naver Collector (선택. 둘 다 있으면 요약 수신, 없거나 만료되면 제목만) |
+| `APARTNER_BASE_URL`, `APARTNER_ID`, `APARTNER_PASSWD` | Apartner Collector (단지 주소는 공개 저장소에 노출하지 않도록 환경변수로 받음. 매 실행 `POST /v2/sign/in` 로그인) |
 | `KAKAO_REST_API_KEY`, `KAKAO_REFRESH_TOKEN` | Kakao Notifier |
 | `ADMIN_ALERT_TARGET` | 관리자 알림 대상 target 키 |
 | `ROUTING_RULES_JSON` | 라우팅 설정 JSON 본문 (Actions용, 없으면 `config/routing_rules.json` 파일 사용) |

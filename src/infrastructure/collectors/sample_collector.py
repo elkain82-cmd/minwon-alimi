@@ -18,7 +18,7 @@ class SampleCollector(CollectorPort):
     def source(self) -> str:
         return self._source
 
-    def fetch_recent_posts(self) -> list[Post]:
+    def fetch_recent_posts(self, known_ids: frozenset[str] | None) -> list[Post]:
         return list(self._posts)
 
 

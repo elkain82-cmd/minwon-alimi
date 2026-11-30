@@ -84,8 +84,8 @@ class CollectAndDispatch:
     def _process(self, collector: CollectorPort, in_quiet_hours: bool) -> SourceResult:
         source = collector.source
         try:
-            posts = collector.fetch_recent_posts()
             seen = self._state.get_seen_ids(source)
+            posts = collector.fetch_recent_posts(None if seen is None else frozenset(seen))
         except _HANDLED_ERRORS as error:
             return self._fail(source, "collect", error)
 

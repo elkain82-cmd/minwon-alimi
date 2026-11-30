@@ -1,0 +1,79 @@
+{
+  "result": {
+    "articleList": [
+      {
+        "type": "ARTICLE",
+        "item": {
+          "articleId": 90003,
+          "cafeId": 11111111,
+          "refArticleId": 90003,
+          "writerInfo": {
+            "memberKey": "fake-member-key-3",
+            "nickName": "주민가",
+            "memberLevel": 1,
+            "staff": false,
+            "manager": false
+          },
+          "headId": 1,
+          "headName": "민원",
+          "menuId": 9,
+          "subject": "지하주차장 B2 누수",
+          "writeDateTimestamp": 1795997700000,
+          "summary": "어제부터 B2 기둥 근처에 물이 고여 있습니다. 확인 부탁드립니다.",
+          "blindArticle": false,
+          "commentCount": 0,
+          "readCount": 12
+        }
+      },
+      {
+        "type": "ARTICLE",
+        "item": {
+          "articleId": 90002,
+          "cafeId": 11111111,
+          "refArticleId": 90002,
+          "writerInfo": {
+            "memberKey": "fake-member-key-2",
+            "nickName": "주민나",
+            "memberLevel": 1,
+            "staff": false,
+            "manager": false
+          },
+          "headId": 0,
+          "headName": "",
+          "menuId": 9,
+          "subject": "블라인드 처리된 글",
+          "writeDateTimestamp": 1795995630000,
+          "summary": "",
+          "blindArticle": true,
+          "commentCount": 0,
+          "readCount": 3
+        }
+      },
+      {
+        "type": "ARTICLE",
+        "item": {
+          "articleId": 90001,
+          "cafeId": 11111111,
+          "refArticleId": 90001,
+          "writerInfo": {
+            "memberKey": "fake-member-key-1",
+            "nickName": "주민다",
+            "memberLevel": 1,
+            "staff": false,
+            "manager": false
+          },
+          "headId": 0,
+          "headName": "",
+          "menuId": 9,
+          "subject": "밤 늦게 층간소음",
+          "writeDateTimestamp": 1795957510000,
+          "summary": "",
+          "blindArticle": false,
+          "commentCount": 2,
+          "readCount": 30
+        }
+      }
+    ],
+    "pageInfo": { "lastNavigationPageNumber": 1, "visibleNextButton": false }
+  }
+}

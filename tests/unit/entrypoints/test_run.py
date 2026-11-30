@@ -1,8 +1,10 @@
+from contextlib import ExitStack
 from pathlib import Path
 
 import pytest
 
-from src.entrypoints.run import main
+from src.domain.errors import BusinessError
+from src.entrypoints.run import build_collectors, main
 from src.infrastructure.collectors.sample_collector import load_sample_collectors
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -75,6 +77,60 @@ def sample_collectors(mocker):
     )
 
 
+COLLECTOR_ENV = {
+    "NAVER_CAFE_ID": "11111111",
+    "NAVER_MENU_ID": "9",
+    "APARTNER_BASE_URL": "https://apt.example.com",
+    "APARTNER_ID": "me",
+    "APARTNER_PASSWD": "pw",
+}
+
+
+@pytest.fixture
+def collector_env(monkeypatch):
+    for key in (*COLLECTOR_ENV, "NAVER_NID_AUT", "NAVER_NID_SES"):
+        monkeypatch.delenv(key, raising=False)
+
+    def apply(**overrides):
+        for key, value in {**COLLECTOR_ENV, **overrides}.items():
+            if value is not None:
+                monkeypatch.setenv(key, value)
+
+    return apply
+
+
+class TestBuildCollectors:
+    def test_builds_both_sources(self, collector_env):
+        collector_env()
+
+        with ExitStack() as stack:
+            collectors = build_collectors(stack)
+
+        assert [c.source for c in collectors] == ["naver_cafe", "apartner"]
+
+    def test_skips_source_with_missing_settings(self, collector_env, capsys):
+        collector_env(NAVER_MENU_ID=None)
+
+        with ExitStack() as stack:
+            collectors = build_collectors(stack)
+
+        assert [c.source for c in collectors] == ["apartner"]
+        assert "NAVER_MENU_ID" in capsys.readouterr().err
+
+    def test_no_sources_is_config_error(self, collector_env):
+        with ExitStack() as stack, pytest.raises(BusinessError, match="수집기"):
+            build_collectors(stack)
+
+    def test_naver_cookie_used_only_when_both_parts_present(self, collector_env, mocker):
+        spy = mocker.patch("src.entrypoints.run.NaverCafeCollector")
+        collector_env(NAVER_NID_AUT="a")
+
+        with ExitStack() as stack:
+            build_collectors(stack)
+
+        assert spy.call_args.kwargs["cookie"] is None
+
+
 def test_sample_is_rejected_outside_dry_run(capsys):
     # 샘플 글이 실제 상태·큐에 들어가면 첫 실제 실행에서 모든 글이 신규로 잡히거나
     # 가짜 메시지가 단톡방으로 발송된다
@@ -94,7 +150,7 @@ def test_real_run_requires_supabase_env(monkeypatch, capsys):
     assert "SUPABASE_URL" in capsys.readouterr().err
 
 
-def test_real_run_reports_missing_collectors(supabase_env, capsys):
+def test_real_run_reports_missing_collectors(supabase_env, collector_env, capsys):
     exit_code = main(real_run())
 
     assert exit_code == 2

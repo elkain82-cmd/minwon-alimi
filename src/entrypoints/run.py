@@ -3,11 +3,15 @@
 import argparse
 import os
 import sys
+from contextlib import ExitStack
 from datetime import UTC, datetime
 from pathlib import Path
 
 from src.domain.errors import BusinessError
 from src.domain.routing_config import TARGET_REQUIRED_OPTIONS, RoutingConfig
+from src.infrastructure.collectors.apartner import ApartnerCollector
+from src.infrastructure.collectors.http import new_browser_client
+from src.infrastructure.collectors.naver_cafe import NaverCafeCollector
 from src.infrastructure.collectors.sample_collector import load_sample_collectors
 from src.infrastructure.config.env import load_dotenv, require_env
 from src.infrastructure.config.routing_rules_loader import load_routing_config, parse_routing_config
@@ -46,8 +50,48 @@ def _load_config(path: Path | None) -> RoutingConfig:
     return load_routing_config(DEFAULT_CONFIG)
 
 
-def build_collectors() -> list[CollectorPort]:
-    raise BusinessError("실제 수집기(네이버·아파트너)는 6단계에서 구현됩니다")
+NAVER_REQUIRED = ("NAVER_CAFE_ID", "NAVER_MENU_ID")
+APARTNER_REQUIRED = ("APARTNER_BASE_URL", "APARTNER_ID", "APARTNER_PASSWD")
+
+
+def _missing(names: tuple[str, ...]) -> list[str]:
+    return [name for name in names if not os.environ.get(name, "").strip()]
+
+
+def _naver_cookie() -> str | None:
+    aut = os.environ.get("NAVER_NID_AUT", "").strip()
+    ses = os.environ.get("NAVER_NID_SES", "").strip()
+    # 한쪽만 있으면 로그인으로 인정되지 않으므로 보내지 않는다
+    return f"NID_AUT={aut}; NID_SES={ses}" if aut and ses else None
+
+
+def build_collectors(stack: ExitStack) -> list[CollectorPort]:
+    collectors: list[CollectorPort] = []
+    if missing := _missing(NAVER_REQUIRED):
+        print(f"경고: naver_cafe 수집 건너뜀 (미설정: {', '.join(missing)})", file=sys.stderr)
+    else:
+        collectors.append(
+            NaverCafeCollector(
+                stack.enter_context(new_browser_client()),
+                cafe_id=os.environ["NAVER_CAFE_ID"].strip(),
+                menu_id=os.environ["NAVER_MENU_ID"].strip(),
+                cookie=_naver_cookie(),
+            )
+        )
+    if missing := _missing(APARTNER_REQUIRED):
+        print(f"경고: apartner 수집 건너뜀 (미설정: {', '.join(missing)})", file=sys.stderr)
+    else:
+        collectors.append(
+            ApartnerCollector(
+                stack.enter_context(new_browser_client()),
+                base_url=os.environ["APARTNER_BASE_URL"].strip(),
+                user_id=os.environ["APARTNER_ID"].strip(),
+                password=os.environ["APARTNER_PASSWD"].strip(),
+            )
+        )
+    if not collectors:
+        raise BusinessError("설정된 수집기가 없습니다 (네이버·아파트너 환경변수 확인)")
+    return collectors
 
 
 def _print_report(report: RunReport) -> None:
@@ -85,15 +129,16 @@ def _run_dry(args: argparse.Namespace, config: RoutingConfig, now: datetime) -> 
 
 
 def _run_real(config: RoutingConfig, now: datetime) -> int:
-    try:
-        url = require_env("SUPABASE_URL")
-        key = require_env("SUPABASE_SERVICE_ROLE_KEY")
-        collectors = build_collectors()
-    except BusinessError as error:
-        print(f"설정 오류: {error}", file=sys.stderr)
-        return EXIT_USAGE
+    with ExitStack() as stack:
+        try:
+            url = require_env("SUPABASE_URL")
+            key = require_env("SUPABASE_SERVICE_ROLE_KEY")
+            collectors = build_collectors(stack)
+        except BusinessError as error:
+            print(f"설정 오류: {error}", file=sys.stderr)
+            return EXIT_USAGE
 
-    with SupabaseRestClient(url, key) as rest:
+        rest = stack.enter_context(SupabaseRestClient(url, key))
         try:
             use_case = CollectAndDispatch(
                 collectors=collectors,
