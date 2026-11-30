@@ -80,10 +80,17 @@ def main() -> int:
 
     if "json" in content_type:
         try:
-            print("json shape   :")
-            print(describe_shape(json.loads(body)))
+            data = json.loads(body)
         except json.JSONDecodeError:
             print("json 파싱 실패")
+            return 0
+        print("json shape   :")
+        print(describe_shape(data))
+        articles = (data.get("result") or {}).get("articleList") if isinstance(data, dict) else None
+        if isinstance(articles, list):
+            # 쿠키가 실제로 인증되었는지는 summary 채워짐 여부로만 판별된다
+            filled = sum(1 for a in articles if (a.get("item") or {}).get("summary"))
+            print(f"summary filled: {filled}/{len(articles)}")
     return 0
 
 

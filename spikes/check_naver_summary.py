@@ -36,11 +36,28 @@ def report(label: str, articles: list[dict]) -> None:
     print(f"[{label}] summary 채워짐: {filled}/{len(articles)}, 길이: {lengths}")
 
 
+def cookie_from_dotenv() -> str | None:
+    # 쿠키를 터미널·채팅에 노출하지 않도록 git에서 제외된 .env에서만 읽는다
+    path = os.path.join(os.path.dirname(__file__), "..", ".env")
+    if not os.path.exists(path):
+        return None
+    values = {}
+    with open(path, encoding="utf-8") as file:
+        for line in file:
+            key, sep, value = line.strip().partition("=")
+            if sep and not key.startswith("#"):
+                values[key.strip()] = value.strip().strip('"')
+    aut, ses = values.get("NAVER_NID_AUT"), values.get("NAVER_NID_SES")
+    if not aut or not ses:
+        return None
+    return f"NID_AUT={aut}; NID_SES={ses}"
+
+
 def main() -> int:
-    cookie = os.environ.get("NAVER_COOKIE")
+    cookie = os.environ.get("NAVER_COOKIE") or cookie_from_dotenv()
     report("쿠키 없음", fetch(None))
     if not cookie:
-        print("NAVER_COOKIE 환경변수가 없어 쿠키 테스트는 건너뜁니다.")
+        print(".env의 NAVER_NID_AUT / NAVER_NID_SES가 비어 있어 쿠키 테스트는 건너뜁니다.")
         return 0
     report("쿠키 있음", fetch(cookie))
     return 0
