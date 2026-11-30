@@ -1,11 +1,8 @@
 import re
 from collections.abc import Sequence
-from datetime import timedelta, timezone
 
+from src.domain.kst import KST
 from src.domain.post import Post
-
-# 한국은 서머타임이 없으므로 고정 오프셋으로 충분하고, Windows에서 tzdata 의존성도 피할 수 있다
-KST = timezone(timedelta(hours=9), "KST")
 
 SOURCE_LABELS = {
     "naver_cafe": "네이버카페",

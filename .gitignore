@@ -4,6 +4,8 @@
 !.env.example
 *.cookie
 spikes/output/
+# 실제 방 이름이 들어가므로 커밋하지 않는다 (Actions에서는 Secret으로 주입)
+config/routing_rules.json
 
 # Python
 __pycache__/

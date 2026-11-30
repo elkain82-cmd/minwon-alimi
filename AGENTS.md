@@ -77,7 +77,9 @@ tests/
 - `notification_queue`에 `UNIQUE(source, post_id, target_id)` 제약을 둔다. 중복 INSERT는 충돌 무시(`on_conflict` + `ignore-duplicates`)로 처리한다.
 
 ## 5. 라우팅 설정 (`config/routing_rules.json`)
-- 실행 시작 시 JSON Schema로 검증하고, 실패 시 발송 없이 관리자 알림 후 종료한다.
+- 실행 시작 시 JSON Schema(`config/routing_rules.schema.json`)로 검증하고, 실패 시 발송 없이 관리자 알림 후 종료한다.
+- 실제 설정에는 카카오톡 방 이름이 들어가므로 **커밋하지 않는다** (`.gitignore`). 저장소에는 `config/routing_rules.example.json`만 두고, Actions에서는 Secret `ROUTING_RULES_JSON`의 내용을 사용한다.
+- 스키마는 구조(필드 오타, 허용 값, 시간 형식)를, Domain(`RoutingConfig`)은 의미(정의되지 않은 대상 참조, 규칙 이름 중복)를 검증한다.
 - 예시:
 ```json
 {
@@ -123,6 +125,7 @@ tests/
 | `APARTNER_ID`, `APARTNER_PASSWD` | Apartner Collector (`POST /v2/sign/in` → `ci_session` 쿠키) |
 | `KAKAO_REST_API_KEY`, `KAKAO_REFRESH_TOKEN` | Kakao Notifier |
 | `ADMIN_ALERT_TARGET` | 관리자 알림 대상 target 키 |
+| `ROUTING_RULES_JSON` | 라우팅 설정 JSON 본문 (Actions용, 없으면 `config/routing_rules.json` 파일 사용) |
 
 ## 9. 개발 워크플로우
 - **TDD:** 테스트 먼저 작성 (성공·실패·엣지 케이스). 외부 HTTP는 `respx`, Port는 mock/fake로 대체한다. 실제 응답 샘플은 개인정보를 제거해 `tests/fixtures/`에 둔다.

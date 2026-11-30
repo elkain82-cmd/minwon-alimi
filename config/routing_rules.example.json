@@ -1,0 +1,29 @@
+{
+  "$schema": "./routing_rules.schema.json",
+  "targets": {
+    "apt_group": { "type": "messenger_bot_r", "room": "우리아파트 민원방" },
+    "admin_me": { "type": "kakao_memo" }
+  },
+  "rules": [
+    {
+      "name": "네이버카페 민원 전체",
+      "source": "naver_cafe",
+      "keywords": [],
+      "exclude_keywords": ["공지"],
+      "targets": ["apt_group"]
+    },
+    {
+      "name": "아파트너 민원 전체",
+      "source": "apartner",
+      "targets": ["apt_group"]
+    },
+    {
+      "name": "주차·소음은 관리자에게도",
+      "source": "*",
+      "match_fields": ["title", "content_summary"],
+      "keywords": ["주차", "소음"],
+      "targets": ["admin_me"]
+    }
+  ],
+  "quiet_hours": { "start": "23:00", "end": "07:00", "mode": "defer" }
+}

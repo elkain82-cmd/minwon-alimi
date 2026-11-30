@@ -10,6 +10,10 @@ class InvalidRoutingRuleError(BusinessError):
     pass
 
 
+class InvalidRoutingConfigError(BusinessError):
+    pass
+
+
 class ExternalSystemError(Exception):
     """외부 시스템(네트워크, 인증 만료 등) 오류.
 

@@ -23,3 +23,17 @@
   - GitHub Secrets 등록: `APARTNER_ID`, `APARTNER_PASSWD`(운영 이름 그대로 사용), `PROBE_COOKIE`(검증용, 삭제 예정)
   - 채팅에 노출된 네이버 쿠키는 0단계 종료 후 로그아웃으로 무효화, `PROBE_COOKIE` 시크릿·probe 워크플로우 삭제 예정
 - 다음: 3단계 라우팅 설정(`routing_rules.json` 스키마, 로더, 검증)
+
+## 2026-11-30 (오후)
+- 완료:
+  - 3단계 라우팅 설정 — 테스트 누적 87건 통과
+    - Domain `routing_config.py`: `Target`(messenger_bot_r는 room 필수), `QuietHours`(KST, 자정 넘김 지원), `RoutingConfig`(미정의 대상·규칙명 중복 검증, `targets_for`)
+    - `config/routing_rules.schema.json`, `config/routing_rules.example.json`
+    - `infrastructure/config/routing_rules_loader.py`: JSON 파싱 → 스키마 검증(모든 오류 위치를 한 번에 보고) → Domain 변환
+- 진행 중:
+  - 0-5 메신저봇R: 공기계 확보 후 진행 (본인 안드로이드폰 임시 테스트 가능, 운영은 별도 계정·번호 필요)
+- 이슈/결정:
+  - 실제 `config/routing_rules.json`은 방 이름 노출 방지를 위해 git 제외, Actions는 Secret `ROUTING_RULES_JSON` 사용
+  - `KST` 상수를 `domain/kst.py`로 분리 (message, routing_config 공용)
+  - 의존성 `jsonschema` 추가
+- 다음: 4단계 Ports + UseCase(`CollectAndDispatch`) + dry-run 실행
