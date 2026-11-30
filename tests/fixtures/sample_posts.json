@@ -1,0 +1,42 @@
+{
+  "naver_cafe": [
+    {
+      "post_id": "90003",
+      "title": "지하주차장 B2 조명이 꺼져 있습니다",
+      "author": "테스트주민1",
+      "url": "https://cafe.naver.com/ca-fe/cafes/0/articles/90003",
+      "created_at": "2026-11-30T11:40:00+09:00",
+      "content_summary": "어제 저녁부터 B2 구역 조명이 꺼져 있어 어둡습니다. 확인 부탁드립니다.",
+      "category": "시설"
+    },
+    {
+      "post_id": "90002",
+      "title": "[공지] 12월 소독 일정 안내",
+      "author": "관리자",
+      "url": "https://cafe.naver.com/ca-fe/cafes/0/articles/90002",
+      "created_at": "2026-11-30T10:00:00+09:00",
+      "content_summary": "",
+      "category": ""
+    },
+    {
+      "post_id": "90001",
+      "title": "놀이터 그네 고정 볼트가 빠져 있어요",
+      "author": "테스트주민2",
+      "url": "https://cafe.naver.com/ca-fe/cafes/0/articles/90001",
+      "created_at": "2026-11-30T09:15:00+09:00",
+      "content_summary": "아이들이 다칠 수 있어 빠른 조치 부탁드립니다.",
+      "category": "안전"
+    }
+  ],
+  "apartner": [
+    {
+      "post_id": "5002",
+      "title": "윗집 새벽 소음 문의",
+      "author": "테스트주민3",
+      "url": "https://nhcentral.aptner.com/v2/board/view/complaint/5002",
+      "created_at": "2026-11-30T08:30:00+09:00",
+      "content_summary": "새벽 2시경 쿵쿵거리는 소리가 반복됩니다.",
+      "category": "소음"
+    }
+  ]
+}

@@ -41,7 +41,7 @@ def format_post(post: Post, summary_limit: int = DEFAULT_SUMMARY_LIMIT) -> str:
     return "\n".join(lines)
 
 
-def _format_batch(posts: Sequence[Post]) -> str:
+def format_batch(posts: Sequence[Post]) -> str:
     lines = [f"[민원알리미] 새 글 {len(posts)}건"]
     for post in posts:
         lines.append(f"- {_headline(post)}")
@@ -59,5 +59,5 @@ def build_messages(
     ordered = sorted(posts, key=lambda p: p.created_at)
     # 누락 실행 후 한꺼번에 몰린 글을 개별 발송하면 단톡방이 도배되므로 묶어서 보낸다
     if len(ordered) > batch_threshold:
-        return [_format_batch(ordered)]
+        return [format_batch(ordered)]
     return [format_post(p, summary_limit) for p in ordered]

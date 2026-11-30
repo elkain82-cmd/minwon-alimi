@@ -37,3 +37,17 @@
   - `KST` 상수를 `domain/kst.py`로 분리 (message, routing_config 공용)
   - 의존성 `jsonschema` 추가
 - 다음: 4단계 Ports + UseCase(`CollectAndDispatch`) + dry-run 실행
+
+## 2026-11-30 (오후 2)
+- 완료:
+  - 4단계 Ports + UseCase + dry-run — 테스트 누적 118건 통과
+    - Domain `notification.py`: 대상별 알림 계획, dedup_key(`source:post_id:target`, 묶음은 `batch:target:해시`)
+    - Ports: `CollectorPort`, `StateRepository`(None=미초기화), `NotifierPort`, `AdminAlertPort`
+    - UseCase `CollectAndDispatch`: 부트스트랩, 신규 판별, 방해 금지 시간 보류, 소스별 실패 격리, 발송 성공 후에만 상태 저장, seen ID 300개 유지
+    - dry-run: `SampleCollector`, `InMemoryStateRepository`, `ConsoleNotifier`, `src/entrypoints/run.py`
+- 이슈/결정:
+  - 발송 일부 실패 시 상태를 저장하지 않고 다음 실행에서 전체 재시도 → 큐 발송기는 dedup_key로 중복 차단, 카카오 직접 발송기는 중복 가능성 있음(8단계에서 처리)
+  - 방해 금지 시간에는 상태를 저장하지 않으므로 그 사이 글이 목록 조회 범위(네이버 15건, 아파트너 10건)를 넘으면 누락 가능 — 6단계에서 조회 건수 조정 검토
+  - 예상하지 못한 예외(코드 버그)는 삼키지 않고 그대로 전파
+  - `message._format_batch`를 `format_batch`로 공개 (notification에서 재사용)
+- 다음: 5단계 Supabase 연동 (테이블·RLS, `SupabaseStateRepository`, `SupabaseQueueNotifier`) — Supabase 키를 `.env`에 입력 필요

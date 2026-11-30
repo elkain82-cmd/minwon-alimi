@@ -129,7 +129,10 @@ tests/
 
 ## 9. 개발 워크플로우
 - **TDD:** 테스트 먼저 작성 (성공·실패·엣지 케이스). 외부 HTTP는 `respx`, Port는 mock/fake로 대체한다. 실제 응답 샘플은 개인정보를 제거해 `tests/fixtures/`에 둔다.
-- 로컬 실행: `python -m src.entrypoints.run --dry-run` (발송 없이 라우팅 결과만 출력).
+- 로컬 실행(dry-run, 외부 연동 없음):
+  `python -m src.entrypoints.run --dry-run --sample tests/fixtures/sample_posts.json --config config/routing_rules.example.json`
+  - `--now 2026-11-30T23:30:00+09:00`처럼 기준 시각을 지정해 방해 금지 시간 동작을 확인할 수 있다.
+  - 종료 코드: 0 정상, 1 일부 소스 실패, 2 설정·인자 오류.
 - 커밋 메시지는 한국어(UTF-8, PowerShell에서는 파일 + `git commit -F`), PR 제목은 영어.
 - 작업 완료 시 `STATE.md`(현재 상태)와 `PLAN.md`(다음 계획)를 갱신하고, 노션 작업 DB에도 동일 내용을 기록한다.
 
