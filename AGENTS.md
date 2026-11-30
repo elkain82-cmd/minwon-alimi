@@ -120,7 +120,7 @@ tests/
 |---|---|
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Actions |
 | `NAVER_NID_AUT`, `NAVER_NID_SES`, `NAVER_CAFE_ID`, `NAVER_MENU_ID` | Naver Collector |
-| `APARTNER_TOKEN`, `APARTNER_BOARD_ID` | Apartner Collector |
+| `APARTNER_ID`, `APARTNER_PASSWD` | Apartner Collector (`POST /v2/sign/in` → `ci_session` 쿠키) |
 | `KAKAO_REST_API_KEY`, `KAKAO_REFRESH_TOKEN` | Kakao Notifier |
 | `ADMIN_ALERT_TARGET` | 관리자 알림 대상 target 키 |
 
