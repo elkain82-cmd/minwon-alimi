@@ -51,3 +51,20 @@
   - 예상하지 못한 예외(코드 버그)는 삼키지 않고 그대로 전파
   - `message._format_batch`를 `format_batch`로 공개 (notification에서 재사용)
 - 다음: 5단계 Supabase 연동 (테이블·RLS, `SupabaseStateRepository`, `SupabaseQueueNotifier`) — Supabase 키를 `.env`에 입력 필요
+
+## 2026-11-30 (오후 3)
+- 완료:
+  - 5단계 Supabase 연동 — 단위 테스트 누적 146건 + 실제 연동 테스트 2건 통과
+    - `supabase/migrations/0001_init.sql` 적용: 테이블 4개(RLS 켬, 정책 없음), 공기계용 RPC 3개(`claim_notifications`, `complete_notification`, `record_heartbeat`)
+    - `infrastructure/supabase/`: `SupabaseRestClient`(실패는 `ExternalSystemError`), `SupabaseStateRepository`(행 없음=미초기화), `SupabaseQueueNotifier`(dedup_key 충돌 무시)
+    - `infrastructure/config/env.py`: `.env` 로더(기존 환경변수 우선), `require_env`
+    - `run.py` 실제 모드 조립 (수집기는 6단계 전까지 "미구현" 오류로 종료)
+  - 실제 Supabase 확인
+    - 상태 저장·조회 왕복, 같은 dedup_key 2회 적재 시 1행만 남음
+    - 공개 키: 테이블 4개 직접 조회·삽입 모두 401, RPC 선점 1건 → 재선점 0건 → 완료 처리 후 SENT, heartbeat 204
+- 이슈/결정:
+  - `--sample`은 `--dry-run` 전용으로 제한 (샘플 ID가 실제 상태에 저장되면 첫 실제 실행에서 모든 글이 신규로 잡힘)
+  - Supabase 프로젝트 지역은 ap-southeast-2(시드니). Direct connection은 IPv6 전용이라 Session pooler로 마이그레이션 적용
+  - Supabase 기본 권한이 `authenticated`에도 함수 실행을 주므로 RPC 실행 권한을 명시적으로 회수 후 anon·service_role에만 부여
+  - `kakao_memo` 대상은 8단계 발송기 구현 전까지 실제 모드에서 설정 오류로 막힘
+- 다음: 6단계 수집기 (`NaverCafeCollector`, `ApartnerCollector`)

@@ -1,0 +1,13 @@
+{
+  "targets": {
+    "apt_group": { "type": "messenger_bot_r", "room": "테스트 민원방" }
+  },
+  "rules": [
+    {
+      "name": "전체",
+      "source": "*",
+      "exclude_keywords": ["공지"],
+      "targets": ["apt_group"]
+    }
+  ]
+}

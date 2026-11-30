@@ -120,7 +120,9 @@ tests/
 ## 8. 환경변수
 | 이름 | 사용처 |
 |---|---|
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Actions |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Actions (secret key `sb_secret_…`, 브라우저 User-Agent로 보내면 거부됨) |
+| `SUPABASE_ANON_KEY` | 공기계 봇 (publishable key, RPC `claim_notifications`·`complete_notification`·`record_heartbeat`만 허용) |
+| `SUPABASE_DB_PASSWORD` | 로컬 마이그레이션 적용 전용 (Session pooler 접속, Actions·공기계에 두지 않음) |
 | `NAVER_NID_AUT`, `NAVER_NID_SES`, `NAVER_CAFE_ID`, `NAVER_MENU_ID` | Naver Collector |
 | `APARTNER_ID`, `APARTNER_PASSWD` | Apartner Collector (`POST /v2/sign/in` → `ci_session` 쿠키) |
 | `KAKAO_REST_API_KEY`, `KAKAO_REFRESH_TOKEN` | Kakao Notifier |
@@ -131,6 +133,10 @@ tests/
 - **TDD:** 테스트 먼저 작성 (성공·실패·엣지 케이스). 외부 HTTP는 `respx`, Port는 mock/fake로 대체한다. 실제 응답 샘플은 개인정보를 제거해 `tests/fixtures/`에 둔다.
 - 로컬 실행(dry-run, 외부 연동 없음):
   `python -m src.entrypoints.run --dry-run --sample tests/fixtures/sample_posts.json --config config/routing_rules.example.json`
+  - `--sample`은 `--dry-run`에서만 허용한다. 샘플 글이 실제 `collector_state`·큐에 들어가면 첫 실제 실행에서 대량 오발송이 난다.
+  - `.env`는 자동으로 읽되 이미 설정된 환경변수를 덮지 않는다 (`--no-dotenv`로 끔).
+- Supabase 실제 연동 테스트: `$env:MINWON_LIVE_TESTS = "1"; python -m pytest tests/integration` (테스트 데이터는 자동 삭제)
+- DB 스키마 변경은 `supabase/migrations/NNNN_*.sql`로 추가하고, SQL Editor 또는 Session pooler(IPv4) 접속으로 적용한다. Direct connection은 IPv6 전용이라 국내 가정망에서 접속되지 않을 수 있다.
   - `--now 2026-11-30T23:30:00+09:00`처럼 기준 시각을 지정해 방해 금지 시간 동작을 확인할 수 있다.
   - 종료 코드: 0 정상, 1 일부 소스 실패, 2 설정·인자 오류.
 - 커밋 메시지는 한국어(UTF-8, PowerShell에서는 파일 + `git commit -F`), PR 제목은 영어.

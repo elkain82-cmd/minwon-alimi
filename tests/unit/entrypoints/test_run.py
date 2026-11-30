@@ -1,16 +1,20 @@
 from pathlib import Path
 
+import pytest
+
 from src.entrypoints.run import main
+from src.infrastructure.collectors.sample_collector import load_sample_collectors
 
 ROOT = Path(__file__).resolve().parents[3]
 SAMPLE = ROOT / "tests" / "fixtures" / "sample_posts.json"
 EXAMPLE_CONFIG = ROOT / "config" / "routing_rules.example.json"
+QUEUE_ONLY_CONFIG = ROOT / "tests" / "fixtures" / "routing_rules.queue_only.json"
 # 예시 설정에 방해 금지 시간(23~07시)이 있어 실행 시각을 고정해야 결과가 일정하다
 NOON = "2026-11-30T12:00:00+09:00"
 
 
 def dry_run(*extra: str) -> list[str]:
-    return ["--dry-run", "--sample", str(SAMPLE), "--now", NOON, *extra]
+    return ["--dry-run", "--sample", str(SAMPLE), "--now", NOON, "--no-dotenv", *extra]
 
 
 def test_dry_run_prints_planned_notifications(capsys):
@@ -54,8 +58,69 @@ def test_dry_run_reports_invalid_config(tmp_path, capsys):
     assert "invalid JSON" in capsys.readouterr().err
 
 
-def test_real_run_is_not_available_yet(capsys):
-    exit_code = main(["--config", str(EXAMPLE_CONFIG)])
+def real_run(config=QUEUE_ONLY_CONFIG) -> list[str]:
+    return ["--config", str(config), "--no-dotenv", "--now", NOON]
+
+
+@pytest.fixture
+def supabase_env(monkeypatch):
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "sb_secret_test")
+
+
+@pytest.fixture
+def sample_collectors(mocker):
+    return mocker.patch(
+        "src.entrypoints.run.build_collectors", return_value=load_sample_collectors(SAMPLE)
+    )
+
+
+def test_sample_is_rejected_outside_dry_run(capsys):
+    # 샘플 글이 실제 상태·큐에 들어가면 첫 실제 실행에서 모든 글이 신규로 잡히거나
+    # 가짜 메시지가 단톡방으로 발송된다
+    exit_code = main(["--sample", str(SAMPLE), *real_run()])
 
     assert exit_code == 2
     assert "--dry-run" in capsys.readouterr().err
+
+
+def test_real_run_requires_supabase_env(monkeypatch, capsys):
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_SERVICE_ROLE_KEY", raising=False)
+
+    exit_code = main(real_run())
+
+    assert exit_code == 2
+    assert "SUPABASE_URL" in capsys.readouterr().err
+
+
+def test_real_run_reports_missing_collectors(supabase_env, capsys):
+    exit_code = main(real_run())
+
+    assert exit_code == 2
+    assert "수집기" in capsys.readouterr().err
+
+
+def test_real_run_rejects_targets_without_real_notifier(supabase_env, sample_collectors, capsys):
+    exit_code = main(real_run(EXAMPLE_CONFIG))
+
+    assert exit_code == 2
+    assert "kakao_memo" in capsys.readouterr().err
+
+
+def test_real_run_enqueues_through_supabase(supabase_env, sample_collectors, mocker, capsys):
+    rest = mocker.MagicMock()
+    rest.__enter__.return_value = rest
+    rest.select.return_value = [{"seen_ids": []}]
+    mocker.patch("src.entrypoints.run.SupabaseRestClient", return_value=rest)
+
+    exit_code = main(real_run())
+
+    assert exit_code == 0
+    queued = [c.args[1][0] for c in rest.upsert.call_args_list if c.args[0] == "notification_queue"]
+    assert {row["dedup_key"] for row in queued} == {
+        "naver_cafe:90001:apt_group",
+        "naver_cafe:90003:apt_group",
+        "apartner:5002:apt_group",
+    }
+    assert "naver_cafe: ok (new 3, sent 2)" in capsys.readouterr().out

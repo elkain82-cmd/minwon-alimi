@@ -20,6 +20,7 @@ dev = [
 testpaths = ["tests"]
 pythonpath = ["."]
 addopts = "-q"
+markers = ["live: 실제 외부 서비스에 접속 (MINWON_LIVE_TESTS=1 필요)"]
 
 [tool.ruff]
 line-length = 100
