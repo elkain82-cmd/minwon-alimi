@@ -10,6 +10,8 @@ SOURCE_LABELS = {
 }
 
 DEFAULT_SUMMARY_LIMIT = 100
+# 이보다 짧게 잘린 요약은 내용을 짐작할 수 없어 아예 싣지 않는다
+MIN_SUMMARY_LENGTH = 10
 DEFAULT_BATCH_THRESHOLD = 5
 _WHITESPACE = re.compile(r"\s+")
 
@@ -30,11 +32,22 @@ def _summarize(text: str, limit: int) -> str:
     return collapsed[:limit] + "…"
 
 
-def format_post(post: Post, summary_limit: int = DEFAULT_SUMMARY_LIMIT) -> str:
+def format_post(
+    post: Post, summary_limit: int = DEFAULT_SUMMARY_LIMIT, max_length: int | None = None
+) -> str:
+    """max_length가 있으면 제목·주소는 그대로 두고 요약만 줄여 그 안에 맞춘다."""
     written_at = post.created_at.astimezone(KST).strftime("%m/%d %H:%M")
     meta = f"{post.author} · {written_at}" if post.author else written_at
     lines = [_headline(post), meta]
-    summary = _summarize(post.content_summary, summary_limit)
+    if max_length is not None:
+        # 요약 줄의 줄바꿈 1자와 말줄임표 1자를 뺀 나머지가 요약에 쓸 수 있는 길이다
+        room = max_length - len("\n".join([*lines, post.url])) - 2
+        summary_limit = min(summary_limit, room)
+    summary = (
+        _summarize(post.content_summary, summary_limit)
+        if summary_limit >= MIN_SUMMARY_LENGTH
+        else ""
+    )
     if summary:
         lines.append(summary)
     lines.append(post.url)

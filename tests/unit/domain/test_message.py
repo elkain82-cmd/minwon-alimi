@@ -61,6 +61,37 @@ class TestFormatPost:
         assert text.startswith("[unknown_board] ")
 
 
+class TestMaxLength:
+    def test_summary_is_shortened_to_fit_with_url_intact(self, make_post):
+        post = make_post(content_summary="가" * 150)
+
+        text = format_post(post, max_length=200)
+
+        assert len(text) <= 200
+        lines = text.splitlines()
+        assert lines[-1] == post.url
+        assert lines[2].startswith("가") and lines[2].endswith("…")
+
+    def test_summary_that_fits_is_kept_whole(self, make_post):
+        text = format_post(make_post(content_summary="짧은 내용"), max_length=200)
+
+        assert "짧은 내용" in text
+        assert "…" not in text
+
+    def test_summary_is_dropped_when_too_little_room(self, make_post):
+        post = make_post(title="제" * 120, content_summary="가" * 50)
+
+        text = format_post(post, max_length=200)
+
+        assert len(text.splitlines()) == 3
+        assert "가" not in text
+
+    def test_without_max_length_summary_limit_applies(self, make_post):
+        text = format_post(make_post(content_summary="가" * 150), summary_limit=100)
+
+        assert ("가" * 100 + "…") in text
+
+
 class TestBuildMessages:
     def test_returns_one_message_per_post_up_to_threshold(self, make_post):
         posts = [make_post(post_id=str(i)) for i in range(5)]

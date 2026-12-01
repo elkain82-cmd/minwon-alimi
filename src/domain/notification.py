@@ -11,6 +11,9 @@ from src.domain.message import (
 from src.domain.post import Post
 from src.domain.routing_config import RoutingConfig, Target
 
+# 카카오 "나에게 보내기" 텍스트는 200자까지라, 넘으면 글 1건이 메시지 여러 개로 나뉜다
+MESSAGE_LENGTH_LIMITS = {"kakao_memo": 200}
+
 
 @dataclass(frozen=True, slots=True)
 class Notification:
@@ -58,7 +61,7 @@ def plan_notifications(
         notifications.extend(
             Notification(
                 target=target,
-                text=format_post(post, summary_limit),
+                text=format_post(post, summary_limit, MESSAGE_LENGTH_LIMITS.get(target.type)),
                 dedup_key=f"{post.source}:{post.post_id}:{target_id}",
                 post_identities=(post.identity,),
             )

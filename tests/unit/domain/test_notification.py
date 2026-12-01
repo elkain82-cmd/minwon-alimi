@@ -93,5 +93,17 @@ def test_summary_limit_is_applied(make_post):
     assert ("가" * 10 + "…") in text
 
 
+def test_kakao_memo_message_fits_in_one_kakao_message(make_post):
+    post = make_post(post_id="7", title="주차 문의", content_summary="가" * 150)
+
+    notifications = plan_notifications([post], config_with(ALL_TO_GROUP, PARKING_TO_ADMIN))
+
+    by_target = {n.target.id: n.text for n in notifications}
+    assert len(by_target["admin_me"]) <= 200
+    assert by_target["admin_me"].endswith(post.url)
+    # 단톡방은 길이 제한이 없어 요약 100자를 그대로 싣는다
+    assert ("가" * 100 + "…") in by_target["apt_group"]
+
+
 def test_empty_posts_produce_nothing():
     assert plan_notifications([], config_with(ALL_TO_GROUP)) == []
