@@ -7,6 +7,8 @@ from contextlib import ExitStack
 from datetime import UTC, datetime
 from pathlib import Path
 
+import httpx
+
 from src.domain.errors import BusinessError
 from src.domain.routing_config import TARGET_REQUIRED_OPTIONS, RoutingConfig
 from src.infrastructure.collectors.apartner import ApartnerCollector
@@ -15,13 +17,21 @@ from src.infrastructure.collectors.naver_cafe import NaverCafeCollector
 from src.infrastructure.collectors.sample_collector import load_sample_collectors
 from src.infrastructure.config.env import load_dotenv, require_env
 from src.infrastructure.config.routing_rules_loader import load_routing_config, parse_routing_config
+from src.infrastructure.kakao.api import KakaoApi
+from src.infrastructure.kakao.memo import KakaoAdminAlert, KakaoMemoNotifier, KakaoMemoSender
+from src.infrastructure.kakao.token_store import SupabaseKakaoTokenStore
 from src.infrastructure.notifiers.console import ConsoleAdminAlert, ConsoleNotifier
 from src.infrastructure.repositories.in_memory_state_repository import InMemoryStateRepository
+from src.infrastructure.supabase.alert_log import SupabaseAlertLogRepository
+from src.infrastructure.supabase.queue_health import SupabaseQueueHealth
 from src.infrastructure.supabase.queue_notifier import SupabaseQueueNotifier
 from src.infrastructure.supabase.rest_client import SupabaseRestClient
 from src.infrastructure.supabase.state_repository import SupabaseStateRepository
+from src.ports.alert import AdminAlertPort
 from src.ports.collector import CollectorPort
+from src.ports.notifier import NotifierPort
 from src.usecases.collect_and_dispatch import CollectAndDispatch, RunReport
+from src.usecases.report_health import ReportHealth
 
 DEFAULT_CONFIG = Path("config/routing_rules.json")
 DOTENV_PATH = Path(".env")
@@ -122,7 +132,6 @@ def _run_dry(args: argparse.Namespace, config: RoutingConfig, now: datetime) -> 
         collectors=collectors,
         state_repo=InMemoryStateRepository(assume_initialized=True),
         notifiers={target_type: notifier for target_type in TARGET_REQUIRED_OPTIONS},
-        admin_alert=ConsoleAdminAlert(),
         config=config,
     )
     return _finish(use_case, now)
@@ -139,18 +148,41 @@ def _run_real(config: RoutingConfig, now: datetime) -> int:
             return EXIT_USAGE
 
         rest = stack.enter_context(SupabaseRestClient(url, key))
+        notifiers: dict[str, NotifierPort] = {"messenger_bot_r": SupabaseQueueNotifier(rest)}
+        admin_alert: AdminAlertPort = ConsoleAdminAlert()
+        if kakao_key := os.environ.get("KAKAO_REST_API_KEY", "").strip():
+            api = KakaoApi(
+                stack.enter_context(httpx.Client(timeout=15.0)),
+                rest_api_key=kakao_key,
+                client_secret=os.environ.get("KAKAO_CLIENT_SECRET", "").strip() or None,
+            )
+            sender = KakaoMemoSender(api, SupabaseKakaoTokenStore(rest))
+            notifiers["kakao_memo"] = KakaoMemoNotifier(sender, rest)
+            admin_alert = KakaoAdminAlert(sender)
+        else:
+            print("경고: KAKAO_REST_API_KEY 미설정 — 관리자 알림은 로그로만 출력", file=sys.stderr)
+
         try:
             use_case = CollectAndDispatch(
                 collectors=collectors,
                 state_repo=SupabaseStateRepository(rest),
-                notifiers={"messenger_bot_r": SupabaseQueueNotifier(rest)},
-                admin_alert=ConsoleAdminAlert(),
+                notifiers=notifiers,
                 config=config,
             )
         except BusinessError as error:
             print(f"설정 오류: {error}", file=sys.stderr)
             return EXIT_USAGE
-        return _finish(use_case, now)
+
+        report = use_case.execute(now)
+        _print_report(report)
+        health = ReportHealth(
+            SupabaseAlertLogRepository(rest), admin_alert, SupabaseQueueHealth(rest)
+        ).execute(report, now)
+        print(f"관리자 알림: 문제 {len(health.problems)}건, 발송 {health.sent}건")
+        # 관리자 알림이 전달되지 않았으면 Actions 실패 메일이 마지막 안전망이 된다
+        if report.has_failures or health.delivery_failed:
+            return EXIT_SOURCE_FAILED
+        return EXIT_OK
 
 
 def main(argv: list[str] | None = None) -> int:

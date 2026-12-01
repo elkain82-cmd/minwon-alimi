@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from src.domain.errors import BusinessError
+from src.domain.errors import BusinessError, ExternalSystemError
 from src.entrypoints.run import build_collectors, main
 from src.infrastructure.collectors.sample_collector import load_sample_collectors
 
@@ -157,18 +157,69 @@ def test_real_run_reports_missing_collectors(supabase_env, collector_env, capsys
     assert "수집기" in capsys.readouterr().err
 
 
-def test_real_run_rejects_targets_without_real_notifier(supabase_env, sample_collectors, capsys):
+@pytest.fixture
+def no_kakao(monkeypatch):
+    monkeypatch.delenv("KAKAO_REST_API_KEY", raising=False)
+
+
+@pytest.fixture
+def fake_rest(mocker):
+    tables = {
+        "collector_state": [{"seen_ids": []}],
+        "error_alert_log": [],
+        "bot_heartbeat": [],
+        "notification_queue": [],
+        "kakao_token": [],
+    }
+    rest = mocker.MagicMock()
+    rest.__enter__.return_value = rest
+    rest.select.side_effect = lambda table, params: tables[table]
+    rest.tables = tables
+    mocker.patch("src.entrypoints.run.SupabaseRestClient", return_value=rest)
+    return rest
+
+
+def test_real_run_rejects_kakao_target_when_kakao_not_configured(
+    supabase_env, sample_collectors, no_kakao, capsys
+):
     exit_code = main(real_run(EXAMPLE_CONFIG))
 
     assert exit_code == 2
     assert "kakao_memo" in capsys.readouterr().err
 
 
-def test_real_run_enqueues_through_supabase(supabase_env, sample_collectors, mocker, capsys):
-    rest = mocker.MagicMock()
-    rest.__enter__.return_value = rest
-    rest.select.return_value = [{"seen_ids": []}]
-    mocker.patch("src.entrypoints.run.SupabaseRestClient", return_value=rest)
+def test_real_run_accepts_kakao_target_when_configured(
+    supabase_env, sample_collectors, fake_rest, monkeypatch
+):
+    monkeypatch.setenv("KAKAO_REST_API_KEY", "rest-key")
+    fake_rest.tables["collector_state"] = []
+
+    # 첫 실행이라 기준점만 저장되고 카카오 발송은 일어나지 않는다
+    assert main(real_run(EXAMPLE_CONFIG)) == 0
+
+
+def test_real_run_prints_admin_alerts_without_kakao(
+    supabase_env, collector_env, no_kakao, fake_rest, mocker, capsys
+):
+    broken = mocker.MagicMock()
+    broken.source = "apartner"
+    broken.fetch_recent_posts.side_effect = ExternalSystemError("login failed")
+    mocker.patch("src.entrypoints.run.build_collectors", return_value=[broken])
+
+    exit_code = main(real_run())
+
+    captured = capsys.readouterr()
+    assert exit_code == 1
+    assert "[ADMIN ALERT]" in captured.err
+    assert "apartner 수집 실패" in captured.err
+    saved = [c.args[1] for c in fake_rest.upsert.call_args_list if c.args[0] == "error_alert_log"]
+    assert saved[0][0]["alert_key"] == "apartner/collect:ExternalSystemError"
+
+
+def test_real_run_enqueues_through_supabase(
+    supabase_env, sample_collectors, no_kakao, fake_rest, capsys
+):
+    rest = fake_rest
 
     exit_code = main(real_run())
 

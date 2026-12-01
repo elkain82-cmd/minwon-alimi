@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 
+from src.domain.alerting import CollectorWarning
 from src.domain.post import Post
 
 
@@ -20,3 +21,7 @@ class CollectorPort(ABC):
             ExternalSystemError: 네트워크 오류, 인증 만료(401/403) 등
             BusinessError: 응답 형식이 바뀌어 파싱할 수 없을 때
         """
+
+    def warnings(self) -> list[CollectorWarning]:
+        """직전 수집에서 발견한, 수집 자체는 성공했지만 관리자가 알아야 할 이상 징후."""
+        return []

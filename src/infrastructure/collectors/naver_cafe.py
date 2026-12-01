@@ -5,6 +5,7 @@ from typing import Any
 
 import httpx
 
+from src.domain.alerting import CollectorWarning
 from src.domain.errors import BusinessError
 from src.domain.post import Post
 from src.infrastructure.collectors.http import send
@@ -17,6 +18,8 @@ LIST_URL = (
 ARTICLE_URL = "https://cafe.naver.com/ca-fe/cafes/{cafe}/articles/{article}"
 # API가 허용하는 최대치. 방해 금지 시간 동안 쌓인 글이 한 페이지를 넘어 누락되는 위험을 줄인다
 PAGE_SIZE = 50
+# 이미지만 있는 글은 원래 요약이 비어 있어 몇 건만으로는 쿠키 만료로 판단하지 않는다
+MIN_POSTS_FOR_COOKIE_CHECK = 3
 
 
 class NaverCafeCollector(CollectorPort):
@@ -39,6 +42,7 @@ class NaverCafeCollector(CollectorPort):
         self._menu_id = menu_id
         self._cookie = cookie
         self._sleep = sleep
+        self._warnings: list[CollectorWarning] = []
 
     @property
     def source(self) -> str:
@@ -54,15 +58,36 @@ class NaverCafeCollector(CollectorPort):
             headers=headers,
             sleep=self._sleep,
         )
+        self._warnings = []
         try:
             entries = response.json()["result"]["articleList"]
-            return [
+            posts = [
                 self._to_post(entry["item"])
                 for entry in entries
                 if entry.get("type") == "ARTICLE" and not entry["item"].get("blindArticle")
             ]
         except (ValueError, KeyError, TypeError, AttributeError) as error:
             raise BusinessError(f"unexpected naver article list format: {error!r}") from error
+        if self._cookie_looks_expired(posts):
+            self._warnings = [
+                CollectorWarning(
+                    "cookie_expired",
+                    f"네이버 쿠키 만료 의심: 최근 글 {len(posts)}건 모두 요약 없음"
+                    " (제목만 발송 중)",
+                )
+            ]
+        return posts
+
+    def warnings(self) -> list[CollectorWarning]:
+        return list(self._warnings)
+
+    def _cookie_looks_expired(self, posts: list[Post]) -> bool:
+        # 로그인 상태면 요약이 채워진다. 만료돼도 API는 200을 주므로 요약 유무로만 알 수 있다
+        return (
+            self._cookie is not None
+            and len(posts) >= MIN_POSTS_FOR_COOKIE_CHECK
+            and not any(p.content_summary for p in posts)
+        )
 
     def _to_post(self, item: dict[str, Any]) -> Post:
         article_id = str(item["articleId"])

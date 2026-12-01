@@ -126,6 +126,77 @@ def test_non_json_is_business_error(client):
         collector(client).fetch_recent_posts(None)
 
 
+def without_summaries(body, copies=3):
+    item = body["result"]["articleList"][0]
+    entries = []
+    for i in range(copies):
+        entry = json.loads(json.dumps(item))
+        entry["item"]["articleId"] = 100 + i
+        entry["item"]["summary"] = ""
+        entries.append(entry)
+    body["result"]["articleList"] = entries
+    return body
+
+
+class TestCookieExpiryWarning:
+    @respx.mock
+    def test_warns_when_cookie_set_but_no_summaries(self, client, fixture_body):
+        respx.get(LIST_URL).mock(
+            return_value=httpx.Response(200, json=without_summaries(fixture_body))
+        )
+        naver = collector(client, cookie="NID_AUT=a; NID_SES=b")
+
+        naver.fetch_recent_posts(None)
+
+        assert [w.code for w in naver.warnings()] == ["cookie_expired"]
+
+    @respx.mock
+    def test_no_warning_when_some_summary_present(self, client, fixture_body):
+        respx.get(LIST_URL).mock(return_value=httpx.Response(200, json=fixture_body))
+        naver = collector(client, cookie="NID_AUT=a; NID_SES=b")
+
+        naver.fetch_recent_posts(None)
+
+        assert naver.warnings() == []
+
+    @respx.mock
+    def test_no_warning_without_cookie(self, client, fixture_body):
+        respx.get(LIST_URL).mock(
+            return_value=httpx.Response(200, json=without_summaries(fixture_body))
+        )
+        naver = collector(client)
+
+        naver.fetch_recent_posts(None)
+
+        assert naver.warnings() == []
+
+    @respx.mock
+    def test_too_few_posts_is_not_evidence(self, client, fixture_body):
+        # 이미지만 있는 글은 요약이 원래 비어 있어 한두 건으로는 판단하지 않는다
+        respx.get(LIST_URL).mock(
+            return_value=httpx.Response(200, json=without_summaries(fixture_body, copies=2))
+        )
+        naver = collector(client, cookie="NID_AUT=a; NID_SES=b")
+
+        naver.fetch_recent_posts(None)
+
+        assert naver.warnings() == []
+
+    @respx.mock
+    def test_warning_is_reset_on_next_fetch(self, client, fixture_body):
+        route = respx.get(LIST_URL)
+        route.side_effect = [
+            httpx.Response(200, json=without_summaries(json.loads(json.dumps(fixture_body)))),
+            httpx.Response(200, json=fixture_body),
+        ]
+        naver = collector(client, cookie="NID_AUT=a; NID_SES=b")
+
+        naver.fetch_recent_posts(None)
+        naver.fetch_recent_posts(None)
+
+        assert naver.warnings() == []
+
+
 @respx.mock
 def test_auth_failure_is_external_error(client):
     respx.get(LIST_URL).mock(return_value=httpx.Response(401))

@@ -1,15 +1,15 @@
 import logging
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import Enum
 
+from src.domain.alerting import CollectorWarning
 from src.domain.errors import BusinessError, ExternalSystemError, InvalidRoutingConfigError
 from src.domain.message import DEFAULT_BATCH_THRESHOLD, DEFAULT_SUMMARY_LIMIT
 from src.domain.notification import plan_notifications
 from src.domain.post import Post
 from src.domain.routing_config import RoutingConfig
-from src.ports.alert import AdminAlertPort
 from src.ports.collector import CollectorPort
 from src.ports.notifier import NotifierPort
 from src.ports.state_repo import StateRepository
@@ -34,6 +34,9 @@ class SourceResult:
     new_posts: int = 0
     sent: int = 0
     error: str | None = None
+    # "{단계}:{오류 종류}" — 관리자 알림에서 같은 장애를 묶는 기준
+    error_key: str | None = None
+    warnings: tuple[CollectorWarning, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,7 +58,6 @@ class CollectAndDispatch:
         collectors: Sequence[CollectorPort],
         state_repo: StateRepository,
         notifiers: Mapping[str, NotifierPort],
-        admin_alert: AdminAlertPort,
         config: RoutingConfig,
         *,
         batch_threshold: int = DEFAULT_BATCH_THRESHOLD,
@@ -68,7 +70,6 @@ class CollectAndDispatch:
         self._collectors = list(collectors)
         self._state = state_repo
         self._notifiers = dict(notifiers)
-        self._alert = admin_alert
         self._config = config
         self._batch_threshold = batch_threshold
         self._summary_limit = summary_limit
@@ -88,7 +89,12 @@ class CollectAndDispatch:
             posts = collector.fetch_recent_posts(None if seen is None else frozenset(seen))
         except _HANDLED_ERRORS as error:
             return self._fail(source, "collect", error)
+        result = self._handle(source, seen, posts, in_quiet_hours)
+        return replace(result, warnings=tuple(collector.warnings()))
 
+    def _handle(
+        self, source: str, seen: list[str] | None, posts: list[Post], in_quiet_hours: bool
+    ) -> SourceResult:
         if seen is None:
             # 첫 실행에 기존 글을 모두 보내면 단톡방이 도배되므로 기준점만 저장한다
             return self._save_or_fail(
@@ -135,15 +141,12 @@ class CollectAndDispatch:
     def _fail(
         self, source: str, stage: str, error: Exception, *, new_posts: int = 0, sent: int = 0
     ) -> SourceResult:
-        logger.warning("%s %s failed: %s", source, stage, error)
-        try:
-            self._alert.alert(
-                f"[민원알리미] {source} {stage} 실패: {error}",
-                key=f"{stage}:{source}:{type(error).__name__}",
-            )
-        except _HANDLED_ERRORS:
-            # 알림 채널 장애 때문에 다른 소스 처리까지 멈추면 안 된다
-            logger.exception("admin alert failed")
+        logger.warning("%s %s failed: %s", source, stage, type(error).__name__)
         return SourceResult(
-            source, SourceStatus.FAILED, new_posts=new_posts, sent=sent, error=str(error)
+            source,
+            SourceStatus.FAILED,
+            new_posts=new_posts,
+            sent=sent,
+            error=str(error),
+            error_key=f"{stage}:{type(error).__name__}",
         )

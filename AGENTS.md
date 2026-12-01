@@ -116,6 +116,9 @@ tests/
 - 로그에 작성자명·본문·토큰을 출력하지 않는다 (필요 시 마스킹).
 - **예외 분리:** `BusinessError`(파싱 실패, 설정 오류 등)와 `ExternalSystemError`(네트워크, 401/403 인증 만료 등)를 구분한다. (내장 `SystemError`와 이름 충돌을 피한다)
 - **관리자 에러 알림:** 동일 에러 키(소스+에러유형)는 `error_alert_log` 기준 6시간에 1회만 발송하고, 복구 시 "복구됨" 알림을 1회 보낸다.
+  - 채널은 카카오톡 "나에게 보내기" 고정이며, 발송 실패 시 종료 코드 1로 GitHub Actions 실패 메일이 예비 채널이 된다.
+  - 기록은 발송 성공 후에만 저장한다 (발송 실패 시 다음 실행에서 재시도).
+  - 카카오 토큰은 환경변수가 아닌 Supabase `kakao_token` 테이블(service_role 전용)에 두고 실행 시 자동 갱신한다. 최초 1회 로컬에서 `python -m src.entrypoints.kakao_login`으로 동의·저장한다 (Redirect URI `http://localhost:8765/callback`, 동의 항목 `talk_message`).
 
 ## 8. 환경변수
 | 이름 | 사용처 |
@@ -126,8 +129,8 @@ tests/
 | `NAVER_CAFE_ID`, `NAVER_MENU_ID` | Naver Collector (카페 **숫자** ID와 게시판 ID, 필수) |
 | `NAVER_NID_AUT`, `NAVER_NID_SES` | Naver Collector (선택. 둘 다 있으면 요약 수신, 없거나 만료되면 제목만) |
 | `APARTNER_BASE_URL`, `APARTNER_ID`, `APARTNER_PASSWD` | Apartner Collector (단지 주소는 공개 저장소에 노출하지 않도록 환경변수로 받음. 매 실행 `POST /v2/sign/in` 로그인) |
-| `KAKAO_REST_API_KEY`, `KAKAO_REFRESH_TOKEN` | Kakao Notifier |
-| `ADMIN_ALERT_TARGET` | 관리자 알림 대상 target 키 |
+| `KAKAO_REST_API_KEY` | 카카오 "나에게 보내기" (관리자 알림 + `kakao_memo` 대상). 없으면 관리자 알림은 로그로만 출력 |
+| `KAKAO_CLIENT_SECRET` | 선택. 카카오 앱에서 Client Secret을 켠 경우만 |
 | `ROUTING_RULES_JSON` | 라우팅 설정 JSON 본문 (Actions용, 없으면 `config/routing_rules.json` 파일 사용) |
 
 ## 9. 개발 워크플로우

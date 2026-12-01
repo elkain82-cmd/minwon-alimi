@@ -50,9 +50,12 @@
 ## 8단계. 관리자 알림
 - 에러 알림(6시간 중복 억제), 복구 알림, heartbeat 끊김·PENDING 적체 감시
 - 완료 조건: 쿠키를 일부러 망가뜨렸을 때 알림 1회, 복구 시 "복구됨" 1회
+- 상태: 완료 (2026-12-01, 카카오톡 "나에게 보내기"로 실제 확인)
 
 ## 9단계. GitHub Actions 배포
 - 워크플로우(cron `*/10`, `workflow_dispatch`, `concurrency`), Secrets 등록
+  - Secrets 추가분: `KAKAO_REST_API_KEY`, `KAKAO_CLIENT_SECRET`, `NAVER_CAFE_ID`, `NAVER_MENU_ID`, `APARTNER_BASE_URL`, `ROUTING_RULES_JSON`
+  - 장애가 계속될 때 매 실행 실패 메일이 오는 문제 검토 (종료 코드 정책)
 - 완료 조건: 예약 실행으로 실제 새 글 알림이 단톡방에 도착
 
 ## 10단계. 안정화 (1주)
