@@ -4,7 +4,7 @@ from typing import Protocol
 
 from src.domain.errors import ExternalSystemError
 from src.domain.notification import Notification
-from src.infrastructure.kakao.api import KakaoApi, KakaoUnauthorizedError, TokenSet
+from src.infrastructure.kakao.api import KakaoApi, KakaoUnauthorizedError, TokenSet, split_text
 from src.infrastructure.supabase.rest_client import SupabaseRestClient
 from src.ports.alert import AdminAlertPort
 from src.ports.notifier import NotifierPort
@@ -41,12 +41,18 @@ class KakaoMemoSender:
             )
         if token.access_expires_at - self._clock() < REFRESH_MARGIN:
             token = self._refresh(token)
+        # 중간 조각에서 실패하면 다음 실행이 앞 조각부터 다시 보낸다 (중복이 누락보다 낫다)
+        for chunk in split_text(text):
+            token = self._send_one(token, chunk, link_url)
+
+    def _send_one(self, token: TokenSet, text: str, link_url: str | None) -> TokenSet:
         try:
             self._api.send_memo(token.access_token, text, link_url=link_url)
         except KakaoUnauthorizedError:
             # 만료 시각 전이라도 사용자가 연결을 끊거나 비밀번호를 바꾸면 토큰이 폐기된다
             token = self._refresh(token)
             self._api.send_memo(token.access_token, text, link_url=link_url)
+        return token
 
     def _refresh(self, token: TokenSet) -> TokenSet:
         if not token.refresh_token:

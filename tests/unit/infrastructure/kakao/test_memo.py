@@ -89,6 +89,25 @@ class TestSender:
         with pytest.raises(ExternalSystemError, match="kakao_login"):
             sender.send("hello")
 
+    def test_long_text_is_sent_as_multiple_messages_in_order(self, sender, api, store):
+        url = "https://cafe.naver.com/ca-fe/cafes/1/articles/2"
+
+        sender.send("제목\n" + "요" * 190 + "\n" + url)
+
+        texts = [c.args[1] for c in api.send_memo.call_args_list]
+        assert texts == ["제목\n" + "요" * 190, url]
+        store.load.assert_called_once()
+
+    def test_token_refreshed_mid_split_is_reused_for_rest(self, sender, api, store):
+        api.send_memo.side_effect = [None, KakaoUnauthorizedError("expired"), None, None]
+        api.refresh.return_value = TokenSet("new", NOW + timedelta(hours=6), None, None)
+
+        sender.send("\n".join(["a" * 150, "b" * 150, "c" * 150]))
+
+        tokens = [c.args[0] for c in api.send_memo.call_args_list]
+        assert tokens == ["acc", "acc", "new", "new"]
+        api.refresh.assert_called_once()
+
 
 def test_admin_alert_sends_message(mocker):
     sender = mocker.Mock(spec=KakaoMemoSender)

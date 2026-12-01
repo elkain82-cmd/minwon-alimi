@@ -9,9 +9,11 @@ import respx
 from src.domain.errors import ExternalSystemError
 from src.infrastructure.kakao.api import (
     MEMO_URL,
+    TEXT_LIMIT,
     TOKEN_URL,
     KakaoApi,
     KakaoUnauthorizedError,
+    split_text,
 )
 
 NOW = datetime(2026, 12, 1, 3, 0, tzinfo=UTC)
@@ -142,3 +144,45 @@ def test_network_error_is_external(api):
 
     with pytest.raises(ExternalSystemError):
         api.send_memo("acc", "x")
+
+
+class TestSplitText:
+    URL = "https://nhcentral.aptner.com/v2/board/view/complaint/123456"
+
+    def test_short_text_is_single_chunk(self):
+        assert split_text("제목\n주소") == ["제목\n주소"]
+
+    def test_exact_limit_is_single_chunk(self):
+        text = "가" * TEXT_LIMIT
+
+        assert split_text(text) == [text]
+
+    def test_splits_on_line_boundaries_and_keeps_url_whole(self):
+        lines = ["[아파트너] 제목", "작성자 · 12/01 10:30", "요" * 150, self.URL]
+
+        chunks = split_text("\n".join(lines))
+
+        assert chunks == ["\n".join(lines[:3]), self.URL]
+        assert all(len(c) <= TEXT_LIMIT for c in chunks)
+
+    def test_packs_as_many_lines_as_fit(self):
+        lines = [f"- 글 {i} " + "x" * 40 for i in range(10)]
+
+        chunks = split_text("\n".join(lines))
+
+        assert "\n".join(chunks) == "\n".join(lines)
+        assert all(len(c) <= TEXT_LIMIT for c in chunks)
+        assert len(chunks) == 3
+
+    def test_single_line_over_limit_is_hard_split(self):
+        text = "가" * (TEXT_LIMIT * 2 + 10)
+
+        chunks = split_text(text)
+
+        assert [len(c) for c in chunks] == [TEXT_LIMIT, TEXT_LIMIT, 10]
+        assert "".join(chunks) == text
+
+    def test_blank_lines_do_not_create_empty_chunks(self):
+        chunks = split_text("a" * 150 + "\n\n" + "b" * 150)
+
+        assert chunks == ["a" * 150 + "\n", "b" * 150]

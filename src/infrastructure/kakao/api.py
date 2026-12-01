@@ -36,6 +36,32 @@ def _truncate(text: str) -> str:
     return text if len(text) <= TEXT_LIMIT else text[: TEXT_LIMIT - 1] + "…"
 
 
+def split_text(text: str, limit: int = TEXT_LIMIT) -> list[str]:
+    """limit을 넘는 텍스트를 줄 경계에서 나눈다.
+
+    알림 끝의 글 주소가 잘리면 알림을 받아도 원문을 열 수 없으므로, 잘라내지 않고
+    줄 단위로 여러 메시지에 나눠 담는다. 한 줄이 limit보다 길 때만 줄 중간을 자른다.
+    """
+    if len(text) <= limit:
+        return [text]
+    chunks: list[str] = []
+    current: str | None = None
+    for line in text.split("\n"):
+        candidate = line if current is None else f"{current}\n{line}"
+        if len(candidate) <= limit:
+            current = candidate
+            continue
+        if current is not None:
+            chunks.append(current)
+        while len(line) > limit:
+            chunks.append(line[:limit])
+            line = line[limit:]
+        current = line
+    if current:
+        chunks.append(current)
+    return chunks
+
+
 class KakaoApi:
     def __init__(
         self,
