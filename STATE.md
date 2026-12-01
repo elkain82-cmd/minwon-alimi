@@ -116,3 +116,18 @@
   - 카카오톡 인앱 브라우저는 PC 웹 주소 `cafe.naver.com/ca-fe/cafes/{숫자ID}/articles/{글}`를 열지 못함. 카페 영문 이름은 목록 API 응답에 없어 환경변수로 받음
   - 카페가 회원 전용이라 처음 한 번은 네이버 로그인 필요
 - 다음: 9단계 GitHub Actions 배포 (Secrets에 `NAVER_CAFE_URL_NAME`, 카카오 키, `ROUTING_RULES_JSON` 포함)
+
+## 2026-12-01 (9단계)
+- 완료:
+  - `.github/workflows/collect.yml`: cron `*/10`(UTC) + 수동 실행, `concurrency: collect`, `contents: read`, 10분 제한, 의존성만 설치 후 체크아웃 위치에서 실행 — `f79b5b7`
+  - (승인) 종료 코드 정책 변경: 소스 실패가 카카오 관리자 알림으로 전달되면 0, 관리자 알림 발송 실패 또는 카카오 미설정 상태의 소스 실패만 1 — 단위 테스트 누적 284건
+  - Secrets 등록: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `NAVER_CAFE_ID`, `NAVER_MENU_ID`, `NAVER_CAFE_URL_NAME`, `APARTNER_BASE_URL`, `KAKAO_REST_API_KEY`, `KAKAO_CLIENT_SECRET`, `ROUTING_RULES_JSON` (+ 기존 `APARTNER_ID`, `APARTNER_PASSWD`)
+  - Actions 수동 실행: 1회차 두 소스 기준점 저장, 2회차 새 글 0건 정상 종료 (해외 IP에서 네이버·아파트너 모두 정상)
+- 진행 중:
+  - 완료 조건 확인: 예약 실행으로 실제 새 글 알림이 카카오톡에 도착 (새 글이 올라오기를 기다리는 중)
+- 이슈/결정:
+  - `pyproject.toml`에 빌드 설정이 없어 `pip install .` 대신 의존성 목록만 추출해 설치
+  - 네이버 쿠키 Secret은 등록하지 않음 (만료 상태, 제목만 수신)
+  - `probe.yml`·`PROBE_COOKIE`는 사용자 결정으로 당분간 유지
+  - 이제 Supabase 상태가 운영 상태다. 로컬 실제 실행도 같은 상태를 공유하므로, 로컬에서 실제 실행하거나 상태·큐를 지우지 않는다 (지우면 다음 실행이 기준점을 다시 잡아 그 사이 글을 놓침)
+- 다음: 예약 실행 알림 수신 확인 후 9단계 완료 처리, 10단계 안정화(지연·누락 관찰, 운영 가이드)
