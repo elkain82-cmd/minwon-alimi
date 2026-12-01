@@ -180,8 +180,10 @@ def _run_real(config: RoutingConfig, now: datetime) -> int:
             SupabaseAlertLogRepository(rest), admin_alert, SupabaseQueueHealth(rest)
         ).execute(report, now)
         print(f"관리자 알림: 문제 {len(health.problems)}건, 발송 {health.sent}건")
-        # 관리자 알림이 전달되지 않았으면 Actions 실패 메일이 마지막 안전망이 된다
-        if report.has_failures or health.delivery_failed:
+        # 관리자 알림이 카카오톡으로 전달되지 않았을 때만 Actions 실패 메일을 예비 채널로 쓴다.
+        # 소스 실패마다 실패로 끝내면 장애가 이어지는 동안 10분마다 메일이 쌓인다
+        alert_reached_admin = kakao_key and not health.delivery_failed
+        if health.delivery_failed or (report.has_failures and not alert_reached_admin):
             return EXIT_SOURCE_FAILED
         return EXIT_OK
 

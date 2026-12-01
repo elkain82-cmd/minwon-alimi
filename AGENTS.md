@@ -143,7 +143,7 @@ tests/
 - Supabase 실제 연동 테스트: `$env:MINWON_LIVE_TESTS = "1"; python -m pytest tests/integration` (테스트 데이터는 자동 삭제)
 - DB 스키마 변경은 `supabase/migrations/NNNN_*.sql`로 추가하고, SQL Editor 또는 Session pooler(IPv4) 접속으로 적용한다. Direct connection은 IPv6 전용이라 국내 가정망에서 접속되지 않을 수 있다.
   - `--now 2026-11-30T23:30:00+09:00`처럼 기준 시각을 지정해 방해 금지 시간 동작을 확인할 수 있다.
-  - 종료 코드: 0 정상, 1 일부 소스 실패, 2 설정·인자 오류.
+  - 종료 코드: 0 정상(소스 실패가 카카오 관리자 알림으로 전달된 경우 포함), 1 관리자 알림 발송 실패 또는 카카오 미설정 상태의 소스 실패, 2 설정·인자 오류.
 - 커밋 메시지는 한국어(UTF-8, PowerShell에서는 파일 + `git commit -F`), PR 제목은 영어.
 - 작업 완료 시 `STATE.md`(현재 상태)와 `PLAN.md`(다음 계획)를 갱신하고, 노션 작업 DB에도 동일 내용을 기록한다.
 

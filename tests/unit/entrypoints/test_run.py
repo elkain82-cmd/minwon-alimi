@@ -219,11 +219,35 @@ def test_real_run_prints_admin_alerts_without_kakao(
     exit_code = main(real_run())
 
     captured = capsys.readouterr()
+    # 로그로만 알린 장애는 아무도 보지 못하므로 Actions 실패 메일로 알린다
     assert exit_code == 1
     assert "[ADMIN ALERT]" in captured.err
     assert "apartner 수집 실패" in captured.err
     saved = [c.args[1] for c in fake_rest.upsert.call_args_list if c.args[0] == "error_alert_log"]
     assert saved[0][0]["alert_key"] == "apartner/collect:ExternalSystemError"
+
+
+class TestExitCodeWithKakao:
+    @pytest.fixture
+    def broken_source(self, supabase_env, fake_rest, mocker, monkeypatch):
+        monkeypatch.setenv("KAKAO_REST_API_KEY", "rest-key")
+        broken = mocker.MagicMock()
+        broken.source = "apartner"
+        broken.fetch_recent_posts.side_effect = ExternalSystemError("login failed")
+        mocker.patch("src.entrypoints.run.build_collectors", return_value=[broken])
+
+    def test_source_failure_delivered_to_kakao_is_not_a_run_failure(self, broken_source, mocker):
+        # 장애가 이어지는 동안 10분마다 Actions 실패 메일이 쌓이지 않게 한다
+        sender = mocker.patch("src.entrypoints.run.KakaoMemoSender").return_value
+
+        assert main(real_run()) == 0
+        assert "apartner 수집 실패" in sender.send.call_args.args[0]
+
+    def test_admin_alert_delivery_failure_is_a_run_failure(self, broken_source, mocker):
+        sender = mocker.patch("src.entrypoints.run.KakaoMemoSender").return_value
+        sender.send.side_effect = ExternalSystemError("kakao down")
+
+        assert main(real_run()) == 1
 
 
 def test_real_run_enqueues_through_supabase(
