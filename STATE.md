@@ -141,3 +141,14 @@
   - (결정) 아파트너는 짧은 요약 포함 (링크가 있으므로 내용은 맛보기만)
   - 아파트너는 매 실행 로그인이라 쿠키 만료 문제 없음. 하루 최대 144회 로그인으로 차단되면 세션 재사용으로 전환
   - 예약 실행이 등록 후 2시간 넘게 0회 → 저녁까지 관찰, 계속 없으면 외부 예약 서비스(cron-job.org → workflow_dispatch) 검토
+
+## 2026-12-01 (9단계 완료)
+- 완료:
+  - 9단계 완료 조건 충족: cron-job.org → `workflow_dispatch` 실행에서 네이버 새 글 1건을 찾아 카카오톡 발송 (16:52)
+  - cron-job.org 작업: 10분마다 `POST https://api.github.com/repos/elkain82-cmd/minwon-alimi/actions/workflows/collect.yml/dispatches`, 본문 `{"ref":"main"}`, 헤더 `Authorization: Bearer <토큰>`, `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`, `Content-Type: application/json`, `User-Agent`. 성공 응답은 204
+  - GitHub 토큰: fine-grained `minwon-alimi-cron`, 저장소 `minwon-alimi`만, 권한 Actions 읽기·쓰기 + Metadata 읽기 (만료 없음)
+- 이슈/결정:
+  - GitHub `schedule`이 등록 후 5시간 넘게 한 번도 실행되지 않음 (워크플로우 끄고 켜기도 효과 없음, GitHub 상태 정상). 외부 예약으로 대체하고 `schedule`은 예비로 유지 (`concurrency`로 겹침 방지)
+  - 토큰에 처음 Contents 쓰기 권한이 잘못 들어가 403 → Actions 읽기·쓰기로 수정 (코드 쓰기 권한은 제거)
+  - 토큰이 만료 없음이라 유출 시 직접 삭제해야 함. 10단계 운영 가이드에 교체 절차 기록
+- 다음: 10단계 안정화 (1주간 지연·누락 관찰, 운영 가이드: 토큰 교체, 카카오 재연결, 예약 재활성화, 장애 대응)

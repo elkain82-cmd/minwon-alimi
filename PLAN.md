@@ -56,7 +56,7 @@
 - 워크플로우(cron `*/10`, `workflow_dispatch`, `concurrency`), Secrets 등록
   - Secrets 추가분: `KAKAO_REST_API_KEY`, `KAKAO_CLIENT_SECRET`, `NAVER_CAFE_ID`, `NAVER_MENU_ID`, `APARTNER_BASE_URL`, `ROUTING_RULES_JSON`
   - 장애가 계속될 때 매 실행 실패 메일이 오는 문제 검토 (종료 코드 정책) → 카카오 알림 전달 시 0으로 변경
-- 상태: 배포 완료(2026-12-01, `f79b5b7`), 예약 실행으로 실제 새 글 알림 수신 확인 대기
+- 상태: 완료 (2026-12-01). GitHub `schedule`이 실행되지 않아 cron-job.org가 10분마다 `workflow_dispatch`를 호출하는 방식으로 대체, 실제 새 글 알림 수신 확인
 - 변경: 알림 대상은 우선 카카오톡 "나에게 보내기", 단톡방(메신저봇R)은 7단계 후 설정 전환
 - 완료 조건: 예약 실행으로 실제 새 글 알림이 단톡방에 도착
 
