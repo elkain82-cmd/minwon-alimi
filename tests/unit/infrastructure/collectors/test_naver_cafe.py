@@ -51,6 +51,19 @@ def test_maps_articles_to_posts(client, fixture_body):
 
 
 @respx.mock
+def test_uses_share_link_format_when_cafe_url_name_set(client, fixture_body):
+    respx.get(LIST_URL).mock(return_value=httpx.Response(200, json=fixture_body))
+    c = NaverCafeCollector(
+        client, cafe_id="11111111", menu_id="9", cafe_url_name="mycafe", sleep=lambda _: None
+    )
+
+    posts = c.fetch_recent_posts(None)
+
+    # 카카오톡 인앱 브라우저·네이버 앱은 공유 링크 형식만 안정적으로 연다
+    assert posts[0].url == "https://cafe.naver.com/mycafe/90003"
+
+
+@respx.mock
 def test_skips_blinded_and_non_article_entries(client, fixture_body):
     fixture_body["result"]["articleList"].append({"type": "AD", "item": {}})
     respx.get(LIST_URL).mock(return_value=httpx.Response(200, json=fixture_body))

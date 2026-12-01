@@ -86,6 +86,7 @@ def build_collectors(stack: ExitStack) -> list[CollectorPort]:
                 cafe_id=os.environ["NAVER_CAFE_ID"].strip(),
                 menu_id=os.environ["NAVER_MENU_ID"].strip(),
                 cookie=_naver_cookie(),
+                cafe_url_name=os.environ.get("NAVER_CAFE_URL_NAME", "").strip() or None,
             )
         )
     if missing := _missing(APARTNER_REQUIRED):

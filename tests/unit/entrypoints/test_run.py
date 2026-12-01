@@ -88,7 +88,7 @@ COLLECTOR_ENV = {
 
 @pytest.fixture
 def collector_env(monkeypatch):
-    for key in (*COLLECTOR_ENV, "NAVER_NID_AUT", "NAVER_NID_SES"):
+    for key in (*COLLECTOR_ENV, "NAVER_NID_AUT", "NAVER_NID_SES", "NAVER_CAFE_URL_NAME"):
         monkeypatch.delenv(key, raising=False)
 
     def apply(**overrides):
@@ -129,6 +129,16 @@ class TestBuildCollectors:
             build_collectors(stack)
 
         assert spy.call_args.kwargs["cookie"] is None
+
+    @pytest.mark.parametrize(("value", "expected"), [(" mycafe ", "mycafe"), ("", None)])
+    def test_naver_cafe_url_name_is_optional(self, collector_env, mocker, value, expected):
+        spy = mocker.patch("src.entrypoints.run.NaverCafeCollector")
+        collector_env(NAVER_CAFE_URL_NAME=value)
+
+        with ExitStack() as stack:
+            build_collectors(stack)
+
+        assert spy.call_args.kwargs["cafe_url_name"] == expected
 
 
 def test_sample_is_rejected_outside_dry_run(capsys):

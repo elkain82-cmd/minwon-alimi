@@ -127,6 +127,7 @@ tests/
 | `SUPABASE_ANON_KEY` | 공기계 봇 (publishable key, RPC `claim_notifications`·`complete_notification`·`record_heartbeat`만 허용) |
 | `SUPABASE_DB_PASSWORD` | 로컬 마이그레이션 적용 전용 (Session pooler 접속, Actions·공기계에 두지 않음) |
 | `NAVER_CAFE_ID`, `NAVER_MENU_ID` | Naver Collector (카페 **숫자** ID와 게시판 ID, 필수) |
+| `NAVER_CAFE_URL_NAME` | 선택. 카페 영문 이름. 있으면 알림 링크를 공유 링크 형식(`cafe.naver.com/{이름}/{글번호}`)으로 만든다 (카카오톡 인앱 브라우저는 PC 웹 주소 `ca-fe/cafes/...`를 열지 못함) |
 | `NAVER_NID_AUT`, `NAVER_NID_SES` | Naver Collector (선택. 둘 다 있으면 요약 수신, 없거나 만료되면 제목만) |
 | `APARTNER_BASE_URL`, `APARTNER_ID`, `APARTNER_PASSWD` | Apartner Collector (단지 주소는 공개 저장소에 노출하지 않도록 환경변수로 받음. 매 실행 `POST /v2/sign/in` 로그인) |
 | `KAKAO_REST_API_KEY` | 카카오 "나에게 보내기" (관리자 알림 + `kakao_memo` 대상). 없으면 관리자 알림은 로그로만 출력 |
