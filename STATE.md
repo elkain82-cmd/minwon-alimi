@@ -152,3 +152,17 @@
   - 토큰에 처음 Contents 쓰기 권한이 잘못 들어가 403 → Actions 읽기·쓰기로 수정 (코드 쓰기 권한은 제거)
   - 토큰이 만료 없음이라 유출 시 직접 삭제해야 함. 10단계 운영 가이드에 교체 절차 기록
 - 다음: 10단계 안정화 (1주간 지연·누락 관찰, 운영 가이드: 토큰 교체, 카카오 재연결, 예약 재활성화, 장애 대응)
+
+## 2026-12-01 (7단계 선작성)
+- 완료:
+  - `bot/messenger_bot_r.js`: 2분마다 heartbeat → `claim_notifications`(5건) → `bot.send` → `complete_notification`. 메시지 사이 1.5초 간격, 보고 실패 시 1회 재시도, 재컴파일 시 이전 스레드 중지, publishable 키만 허용
+  - Node 단위 테스트 35건 (`node --test bot/test`, 의존성 없음, Rhino 비호환 문법 검사 포함)
+  - RPC 실연동 테스트 3건 (`tests/integration/test_bot_rpc_live.py`): publishable 키 + apikey 헤더로 선점·성공·실패 보고·heartbeat 확인, 큐 직접 조회 차단 확인. 테스트 행은 삭제됨
+  - 설치 안내 `bot/README.md`
+- 진행 중:
+  - 기기 확보 대기 (공기계 또는 듀얼 메신저, 봇 전용 카카오 계정)
+- 이슈/결정:
+  - 반복 실행은 `TICK` 이벤트(20ms, 최신 알파만 완전 지원) 대신 `java.lang.Thread` + `startCompile` 중지
+  - publishable 키는 JWT가 아니므로 `Authorization` 없이 `apikey` 헤더만 보냄 (Python 클라이언트와 동일)
+  - 방 세션이 없으면(재부팅 후 대상 방에 메시지가 오기 전) 발송 실패로 보고되고, 3회(약 6분) 뒤 FAILED가 됨 — 실기기 확인 후 개선 여부 결정
+- 다음: 기기 설치 → 실제 단톡방 발송 확인 → `ROUTING_RULES_JSON`에 `messenger_bot_r` 대상 추가
