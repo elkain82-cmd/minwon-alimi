@@ -129,7 +129,7 @@ tests/
 | `NAVER_CAFE_ID`, `NAVER_MENU_ID` | Naver Collector (카페 **숫자** ID와 게시판 ID, 필수) |
 | `NAVER_CAFE_URL_NAME` | 선택. 카페 영문 이름. 있으면 알림 링크를 공유 링크 형식(`cafe.naver.com/{이름}/{글번호}`)으로 만든다 (카카오톡 인앱 브라우저는 PC 웹 주소 `ca-fe/cafes/...`를 열지 못함) |
 | `NAVER_NID_AUT`, `NAVER_NID_SES` | Naver Collector (선택. 둘 다 있으면 요약 수신, 없거나 만료되면 제목만) |
-| `APARTNER_BASE_URL`, `APARTNER_ID`, `APARTNER_PASSWD` | Apartner Collector (단지 주소는 공개 저장소에 노출하지 않도록 환경변수로 받음. 매 실행 `POST /v2/sign/in` 로그인) |
+| `APARTNER_BASE_URL`, `APARTNER_ID`, `APARTNER_PASSWD` | Apartner Collector (단지 주소는 공개 저장소에 노출하지 않도록 환경변수로 받음. 매 실행 로그인 화면(`/v2/login`) 스크립트에서 Next.js 서버 액션 `loginAction` ID를 찾아 로그인, 세션 쿠키 `hp_access_token`) |
 | `KAKAO_REST_API_KEY` | 카카오 "나에게 보내기" (관리자 알림 + `kakao_memo` 대상). 없으면 관리자 알림은 로그로만 출력 |
 | `KAKAO_CLIENT_SECRET` | 선택. 카카오 앱에서 Client Secret을 켠 경우만 |
 | `ROUTING_RULES_JSON` | 라우팅 설정 JSON 본문 (Actions용, 없으면 `config/routing_rules.json` 파일 사용) |

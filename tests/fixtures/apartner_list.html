@@ -2,44 +2,43 @@
 <html lang="ko">
 <head><meta charset="utf-8"><title>민원게시판</title></head>
 <body>
-<section class="body-section">
-  <div class="wrapper">
-    <div class="board-contents">
-      <div class="table-responsive">
-        <table class="table">
-          <thead>
-            <tr><th>분류</th><th>제목</th><th>처리상태</th><th>글쓴이</th><th>조회수</th><th>등록일</th></tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td class="td-ellipsis">시설관리</td>
-              <td class="text-subject td-ellipsis"><a href="javascript:goList('complaint','5003');">엘리베이터   소음  문의</a></td>
-              <td class="td-ellipsis">접수</td>
-              <td class="td-ellipsis">101동 주민1234</td>
-              <td class="td-ellipsis">5</td>
-              <td class="text-right td-ellipsis">2026.11.30</td>
-            </tr>
-            <tr>
-              <td class="td-ellipsis">주차</td>
-              <td class="text-subject td-ellipsis"><a href="javascript:goList('complaint','5002');">방문차량 등록 오류</a></td>
-              <td class="td-ellipsis">처리중</td>
-              <td class="td-ellipsis">102동 주민5678</td>
-              <td class="td-ellipsis">17</td>
-              <td class="text-right td-ellipsis">2026.11.29</td>
-            </tr>
-            <tr>
-              <td class="td-ellipsis">기타</td>
-              <td class="text-subject td-ellipsis"><a href="javascript:goList('complaint','5001');">놀이터 조명 고장</a></td>
-              <td class="td-ellipsis">완료</td>
-              <td class="td-ellipsis"></td>
-              <td class="td-ellipsis">40</td>
-              <td class="text-right td-ellipsis">2026.11.20</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
-</section>
+<main>
+  <!-- 로딩 중에 보이는 빈 표. 실제 데이터 표보다 먼저 나온다 -->
+  <table class="v-lyBG_table">
+    <thead><tr><th scope="col">분류</th><th scope="col">제목</th><th scope="col">처리상태</th><th scope="col">글쓴이</th><th scope="col">조회수</th><th scope="col">등록일</th></tr></thead>
+    <tbody>
+      <tr><td data-column="category"></td><td data-column="title"></td><td data-column="status"></td><td data-column="writer"></td><td data-column="hits"></td><td data-column="regDate"></td></tr>
+    </tbody>
+  </table>
+  <table class="v-lyBG_table">
+    <thead><tr><th scope="col">분류</th><th scope="col">제목</th><th scope="col">처리상태</th><th scope="col">글쓴이</th><th scope="col">조회수</th><th scope="col">등록일</th></tr></thead>
+    <tbody>
+      <tr>
+        <td data-column="category">시설관리</td>
+        <td data-column="title"><a href="/v2/boards/complaint/5003">엘리베이터   소음  문의<span class="v-lyBG_commentCount"> [<!-- -->2<!-- -->]</span></a></td>
+        <td data-column="status">접수</td>
+        <td data-column="writer">101동 주민1234</td>
+        <td data-column="hits">5</td>
+        <td data-column="regDate">2026.11.30</td>
+      </tr>
+      <tr>
+        <td data-column="category">주차</td>
+        <td data-column="title"><a href="/v2/boards/complaint/5002">방문차량 등록 오류</a></td>
+        <td data-column="status">처리중</td>
+        <td data-column="writer">102동 주민5678</td>
+        <td data-column="hits">17</td>
+        <td data-column="regDate">2026.11.29</td>
+      </tr>
+      <tr>
+        <td data-column="category">기타</td>
+        <td data-column="title"><a href="/v2/boards/complaint/5001">놀이터 조명 고장</a></td>
+        <td data-column="status">완료</td>
+        <td data-column="writer"></td>
+        <td data-column="hits">40</td>
+        <td data-column="regDate">2026.11.20</td>
+      </tr>
+    </tbody>
+  </table>
+</main>
 </body>
 </html>
