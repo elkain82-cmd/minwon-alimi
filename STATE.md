@@ -212,7 +212,10 @@
     - `python -m src.entrypoints.telegram_chat_id`: 봇이 최근 본 대화방 chat_id 출력
     - 마이그레이션 0003 적용(Session pooler): `notification_queue.target_type`에 `telegram` 허용
     - `collect.yml`에 Secret `TELEGRAM_BOT_TOKEN` 전달, 예시 설정·스키마·`.env.example` 갱신
-- 진행 중: 사용자 텔레그램 준비 (BotFather 봇 생성, 그룹 초대, Secret 등록, `ROUTING_RULES_JSON`에 대상 추가)
+  - 텔레그램 운영 연결(16:46): 봇 생성·그룹 초대(사용자), 일반 그룹 chat_id 확인 후 시험 메시지 발송 성공, Secret `TELEGRAM_BOT_TOKEN` 등록, `ROUTING_RULES_JSON`에 `apt_telegram` 추가(네이버·아파트너 → 단톡방 + 텔레그램), 수동 실행 정상 종료
+- 진행 중: 실제 새 글의 텔레그램 도착 확인
+- 이슈/결정(텔레그램):
+  - 일반 그룹이라 슈퍼그룹으로 전환되면 chat_id가 `-100…`으로 바뀌어 발송 실패 → `telegram_chat_id`로 다시 확인해 Secret 갱신
 - 이슈/결정:
   - 한 소스의 알림 중 하나라도 발송에 실패하면 그 실행에서 나머지 알림도 보내지 않고 다음 실행에서 전체 재시도한다(기존 UseCase 동작). 텔레그램 설정이 틀리면 단톡방 큐 적재도 함께 막힐 수 있음 → 대상별 실패 격리 검토 필요
 - 다음: 텔레그램 실제 발송 확인, 대상별 실패 격리 여부 결정, 공기계 봇 복구
