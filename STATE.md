@@ -201,3 +201,18 @@
   - Actions가 초록색이었던 이유: 소스 실패가 카카오 관리자 알림으로 전달되면 종료 코드 0. 빨간 실행(12-11, 12-12 2회)은 관리자 알림 발송 자체가 실패한 경우
   - 메신저봇 heartbeat가 12-09 오후(15:10~17:10 KST 사이)부터 끊김(`bot/heartbeat_stale`) — 별도 확인 필요
 - 다음: 배포 후 Actions 로그에서 `apartner: ok` 확인, 공기계 봇 상태 확인
+
+## 2026-12-16 (텔레그램 발송 추가)
+- 완료:
+  - 배포 후 확인: 12-15 08:30 실행 `apartner: ok (new 0)` — 글 번호 체계가 이어져 대량 발송 없음
+  - 네이버 "관리소 Q & A"(메뉴 94) 새 글은 12-14 17:00 수집·큐 적재(`new 1, sent 1`)됐으나 공기계 봇이 멈춰 단톡방 미도착
+  - 텔레그램 대상 `type: telegram`(`chat_id` 숫자 또는 `@공개채널`) 추가 — 단위 테스트 전체 통과
+    - `infrastructure/telegram/api.py`: `sendMessage`(4096자 줄 단위 분할, 링크 미리보기 끔), 오류 메시지에서 봇 토큰 제거
+    - (승인) 직접 발송기의 중복 방지(큐 행 PROCESSING → SENT/FAILED)를 `supabase/recorded_notifier.py` `RecordedNotifier`로 분리, 카카오 `KakaoMemoNotifier`는 `memo_delivery`로 대체
+    - `python -m src.entrypoints.telegram_chat_id`: 봇이 최근 본 대화방 chat_id 출력
+    - 마이그레이션 0003 적용(Session pooler): `notification_queue.target_type`에 `telegram` 허용
+    - `collect.yml`에 Secret `TELEGRAM_BOT_TOKEN` 전달, 예시 설정·스키마·`.env.example` 갱신
+- 진행 중: 사용자 텔레그램 준비 (BotFather 봇 생성, 그룹 초대, Secret 등록, `ROUTING_RULES_JSON`에 대상 추가)
+- 이슈/결정:
+  - 한 소스의 알림 중 하나라도 발송에 실패하면 그 실행에서 나머지 알림도 보내지 않고 다음 실행에서 전체 재시도한다(기존 UseCase 동작). 텔레그램 설정이 틀리면 단톡방 큐 적재도 함께 막힐 수 있음 → 대상별 실패 격리 검토 필요
+- 다음: 텔레그램 실제 발송 확인, 대상별 실패 격리 여부 결정, 공기계 봇 복구

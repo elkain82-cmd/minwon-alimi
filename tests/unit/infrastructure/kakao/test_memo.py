@@ -8,11 +8,10 @@ from src.domain.routing_config import Target
 from src.infrastructure.kakao.api import KakaoApi, KakaoUnauthorizedError, TokenSet
 from src.infrastructure.kakao.memo import (
     KakaoAdminAlert,
-    KakaoMemoNotifier,
     KakaoMemoSender,
     KakaoTokenStore,
+    memo_delivery,
 )
-from src.infrastructure.supabase.rest_client import SupabaseRestClient
 
 NOW = datetime(2026, 12, 1, 3, 0, tzinfo=UTC)
 VALID = TokenSet("acc", NOW + timedelta(hours=5), "ref", NOW + timedelta(days=50))
@@ -117,68 +116,15 @@ def test_admin_alert_sends_message(mocker):
     sender.send.assert_called_once_with("장애")
 
 
-class TestNotifier:
-    @pytest.fixture
-    def rest(self, mocker):
-        return mocker.Mock(spec=SupabaseRestClient)
+def test_memo_delivery_sends_notification_text(mocker):
+    sender = mocker.Mock(spec=KakaoMemoSender)
+    notification = Notification(
+        target=Target("admin_me", "kakao_memo", {}),
+        text="[네이버카페] 주차 문의",
+        dedup_key="naver_cafe:1:admin_me",
+        post_identities=(("naver_cafe", "1"),),
+    )
 
-    @pytest.fixture
-    def memo_sender(self, mocker):
-        return mocker.Mock(spec=KakaoMemoSender)
+    memo_delivery(sender)(notification)
 
-    @pytest.fixture
-    def notification(self):
-        return Notification(
-            target=Target("admin_me", "kakao_memo", {}),
-            text="[네이버카페] 주차 문의",
-            dedup_key="naver_cafe:1:admin_me",
-            post_identities=(("naver_cafe", "1"),),
-        )
-
-    def notifier(self, memo_sender, rest):
-        return KakaoMemoNotifier(memo_sender, rest, clock=lambda: NOW)
-
-    def test_new_notification_is_recorded_sent_and_marked(self, memo_sender, rest, notification):
-        rest.insert.return_value = [{"id": 7}]
-
-        self.notifier(memo_sender, rest).send(notification)
-
-        row = rest.insert.call_args.args[1][0]
-        assert row["dedup_key"] == "naver_cafe:1:admin_me"
-        assert row["target_type"] == "kakao_memo"
-        assert row["status"] == "PROCESSING"
-        assert rest.insert.call_args.kwargs == {"on_conflict": "dedup_key"}
-        memo_sender.send.assert_called_once_with("[네이버카페] 주차 문의")
-        filters, values = rest.update.call_args.args[1:]
-        assert filters == {"dedup_key": "eq.naver_cafe:1:admin_me"}
-        assert values["status"] == "SENT"
-        assert values["sent_at"] == NOW.isoformat()
-
-    def test_already_sent_is_skipped(self, memo_sender, rest, notification):
-        rest.insert.return_value = []
-        rest.select.return_value = [{"status": "SENT"}]
-
-        self.notifier(memo_sender, rest).send(notification)
-
-        memo_sender.send.assert_not_called()
-        rest.update.assert_not_called()
-
-    def test_previously_failed_is_retried(self, memo_sender, rest, notification):
-        rest.insert.return_value = []
-        rest.select.return_value = [{"status": "FAILED"}]
-
-        self.notifier(memo_sender, rest).send(notification)
-
-        memo_sender.send.assert_called_once()
-        assert rest.update.call_args.args[2]["status"] == "SENT"
-
-    def test_send_failure_is_recorded_and_raised(self, memo_sender, rest, notification):
-        rest.insert.return_value = [{"id": 7}]
-        memo_sender.send.side_effect = ExternalSystemError("kakao down")
-
-        with pytest.raises(ExternalSystemError):
-            self.notifier(memo_sender, rest).send(notification)
-
-        values = rest.update.call_args.args[2]
-        assert values["status"] == "FAILED"
-        assert "kakao down" in values["last_error"]
+    sender.send.assert_called_once_with("[네이버카페] 주차 문의")

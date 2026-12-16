@@ -2,6 +2,7 @@
   "$schema": "./routing_rules.schema.json",
   "targets": {
     "apt_group": { "type": "messenger_bot_r", "room": "우리아파트 민원방" },
+    "apt_telegram": { "type": "telegram", "chat_id": "-1001234567890" },
     "admin_me": { "type": "kakao_memo" }
   },
   "rules": [
@@ -10,12 +11,12 @@
       "source": "naver_cafe",
       "keywords": [],
       "exclude_keywords": ["공지"],
-      "targets": ["apt_group"]
+      "targets": ["apt_group", "apt_telegram"]
     },
     {
       "name": "아파트너 민원 전체",
       "source": "apartner",
-      "targets": ["apt_group"]
+      "targets": ["apt_group", "apt_telegram"]
     },
     {
       "name": "주차·소음은 관리자에게도",

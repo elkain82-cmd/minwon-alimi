@@ -45,5 +45,6 @@ jobs:
           APARTNER_PASSWD: ${{ secrets.APARTNER_PASSWD }}
           KAKAO_REST_API_KEY: ${{ secrets.KAKAO_REST_API_KEY }}
           KAKAO_CLIENT_SECRET: ${{ secrets.KAKAO_CLIENT_SECRET }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           ROUTING_RULES_JSON: ${{ secrets.ROUTING_RULES_JSON }}
         run: python -m src.entrypoints.run --no-dotenv

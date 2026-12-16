@@ -1,3 +1,4 @@
+import json
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -25,6 +26,7 @@ def test_dry_run_prints_planned_notifications(capsys):
     out = capsys.readouterr().out
     assert exit_code == 0
     assert "[DRY-RUN] -> apt_group (messenger_bot_r: 우리아파트 민원방)" in out
+    assert "[DRY-RUN] -> apt_telegram (telegram)" in out
     assert "[네이버카페]" in out
     assert "[아파트너]" in out
     assert "naver_cafe: ok" in out
@@ -202,10 +204,49 @@ def test_real_run_accepts_kakao_target_when_configured(
     supabase_env, sample_collectors, fake_rest, monkeypatch
 ):
     monkeypatch.setenv("KAKAO_REST_API_KEY", "rest-key")
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:abc")
     fake_rest.tables["collector_state"] = []
 
     # 첫 실행이라 기준점만 저장되고 카카오 발송은 일어나지 않는다
     assert main(real_run(EXAMPLE_CONFIG)) == 0
+
+
+@pytest.fixture
+def telegram_config(tmp_path):
+    path = tmp_path / "routing_rules.json"
+    path.write_text(
+        json.dumps(
+            {
+                "targets": {"apt_telegram": {"type": "telegram", "chat_id": -100123}},
+                "rules": [{"name": "전체", "source": "*", "targets": ["apt_telegram"]}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_real_run_rejects_telegram_target_without_token(
+    supabase_env, sample_collectors, telegram_config, monkeypatch, capsys
+):
+    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
+
+    assert main(real_run(telegram_config)) == 2
+    assert "telegram" in capsys.readouterr().err
+
+
+def test_real_run_sends_to_telegram_when_configured(
+    supabase_env, sample_collectors, telegram_config, no_kakao, fake_rest, monkeypatch, mocker
+):
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "123:abc")
+    api = mocker.patch("src.entrypoints.run.TelegramApi").return_value
+
+    assert main(real_run(telegram_config)) == 0
+
+    chat_ids = {c.args[0] for c in api.send_message.call_args_list}
+    assert chat_ids == {-100123}
+    recorded = [c.args[1][0] for c in fake_rest.insert.call_args_list]
+    assert {row["target_type"] for row in recorded} == {"telegram"}
 
 
 def test_real_run_prints_admin_alerts_without_kakao(

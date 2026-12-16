@@ -27,6 +27,15 @@ class TestTarget:
     def test_kakao_memo_target_needs_no_options(self):
         assert Target(id="admin_me", type="kakao_memo", options={}).type == "kakao_memo"
 
+    def test_telegram_target_requires_chat_id(self):
+        with pytest.raises(InvalidRoutingConfigError, match="chat_id"):
+            Target(id="apt_telegram", type="telegram", options={})
+
+    def test_telegram_target_accepts_numeric_chat_id(self):
+        t = Target(id="apt_telegram", type="telegram", options={"chat_id": -1001234567890})
+
+        assert t.options["chat_id"] == -1001234567890
+
     def test_rejects_unknown_type(self):
         with pytest.raises(InvalidRoutingConfigError):
             Target(id="x", type="slack", options={})

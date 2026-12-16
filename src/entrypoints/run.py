@@ -18,15 +18,17 @@ from src.infrastructure.collectors.sample_collector import load_sample_collector
 from src.infrastructure.config.env import load_dotenv, require_env
 from src.infrastructure.config.routing_rules_loader import load_routing_config, parse_routing_config
 from src.infrastructure.kakao.api import KakaoApi
-from src.infrastructure.kakao.memo import KakaoAdminAlert, KakaoMemoNotifier, KakaoMemoSender
+from src.infrastructure.kakao.memo import KakaoAdminAlert, KakaoMemoSender, memo_delivery
 from src.infrastructure.kakao.token_store import SupabaseKakaoTokenStore
 from src.infrastructure.notifiers.console import ConsoleAdminAlert, ConsoleNotifier
 from src.infrastructure.repositories.in_memory_state_repository import InMemoryStateRepository
 from src.infrastructure.supabase.alert_log import SupabaseAlertLogRepository
 from src.infrastructure.supabase.queue_health import SupabaseQueueHealth
 from src.infrastructure.supabase.queue_notifier import SupabaseQueueNotifier
+from src.infrastructure.supabase.recorded_notifier import RecordedNotifier
 from src.infrastructure.supabase.rest_client import SupabaseRestClient
 from src.infrastructure.supabase.state_repository import SupabaseStateRepository
+from src.infrastructure.telegram.api import TelegramApi, telegram_delivery
 from src.ports.alert import AdminAlertPort
 from src.ports.collector import CollectorPort
 from src.ports.notifier import NotifierPort
@@ -158,10 +160,13 @@ def _run_real(config: RoutingConfig, now: datetime) -> int:
                 client_secret=os.environ.get("KAKAO_CLIENT_SECRET", "").strip() or None,
             )
             sender = KakaoMemoSender(api, SupabaseKakaoTokenStore(rest))
-            notifiers["kakao_memo"] = KakaoMemoNotifier(sender, rest)
+            notifiers["kakao_memo"] = RecordedNotifier(memo_delivery(sender), rest)
             admin_alert = KakaoAdminAlert(sender)
         else:
             print("경고: KAKAO_REST_API_KEY 미설정 — 관리자 알림은 로그로만 출력", file=sys.stderr)
+        if telegram_token := os.environ.get("TELEGRAM_BOT_TOKEN", "").strip():
+            telegram = TelegramApi(stack.enter_context(httpx.Client()), token=telegram_token)
+            notifiers["telegram"] = RecordedNotifier(telegram_delivery(telegram), rest)
 
         try:
             use_case = CollectAndDispatch(

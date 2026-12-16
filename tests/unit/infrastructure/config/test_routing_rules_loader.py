@@ -62,6 +62,16 @@ class TestParseSuccess:
         assert config.rules[0].keywords == ()
         assert config.rules[0].match_fields == ("title",)
 
+    @pytest.mark.parametrize("chat_id", [-1001234567890, "-1001234567890", "@apt_notice"])
+    def test_accepts_telegram_target(self, chat_id):
+        data = valid_config()
+        data["targets"]["apt_telegram"] = {"type": "telegram", "chat_id": chat_id}
+        data["rules"][0]["targets"] = ["apt_group", "apt_telegram"]
+
+        config = parse(data)
+
+        assert config.targets["apt_telegram"].options["chat_id"] == chat_id
+
     def test_routes_with_loaded_config(self, make_post):
         config = parse(valid_config())
 
@@ -109,6 +119,22 @@ class TestParseFailure:
         del data["targets"]["apt_group"]["room"]
 
         with pytest.raises(InvalidRoutingConfigError):
+            parse(data)
+
+    def test_rejects_telegram_without_chat_id(self):
+        data = valid_config()
+        data["targets"]["apt_telegram"] = {"type": "telegram"}
+
+        with pytest.raises(InvalidRoutingConfigError, match="apt_telegram"):
+            parse(data)
+
+    @pytest.mark.parametrize("chat_id", ["", "우리방", "-100abc", 1.5])
+    def test_rejects_malformed_telegram_chat_id(self, chat_id):
+        # 방 이름을 넣는 실수가 흔하다. 실행 중 400으로 발송이 막히기 전에 설정 단계에서 거른다
+        data = valid_config()
+        data["targets"]["apt_telegram"] = {"type": "telegram", "chat_id": chat_id}
+
+        with pytest.raises(InvalidRoutingConfigError, match="apt_telegram"):
             parse(data)
 
     def test_rejects_invalid_time_format(self):

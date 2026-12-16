@@ -13,6 +13,7 @@ TARGET_REQUIRED_OPTIONS: Mapping[str, tuple[str, ...]] = MappingProxyType(
     {
         "messenger_bot_r": ("room",),
         "kakao_memo": (),
+        "telegram": ("chat_id",),
     }
 )
 

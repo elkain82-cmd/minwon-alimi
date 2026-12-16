@@ -55,6 +55,20 @@
           "properties": {
             "type": { "const": "kakao_memo", "description": "카카오 나에게 보내기" }
           }
+        },
+        {
+          "additionalProperties": false,
+          "required": ["type", "chat_id"],
+          "properties": {
+            "type": { "const": "telegram", "description": "텔레그램 봇 발송" },
+            "chat_id": {
+              "description": "그룹·채널 숫자 ID(예: -1001234567890) 또는 공개 채널 @이름",
+              "oneOf": [
+                { "type": "integer" },
+                { "type": "string", "pattern": "^(-?[0-9]+|@[A-Za-z0-9_]{5,})$" }
+              ]
+            }
+          }
         }
       ]
     },

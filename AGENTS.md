@@ -13,6 +13,7 @@
 - **해외 IP:** Actions 러너는 해외 IP이므로 네이버/아파트너에서 차단·쿠키 조기 만료가 발생할 수 있다. 인증 실패는 정상 시나리오로 취급하고 처리한다.
 - **비공식 연동:** 네이버 카페 내부 API와 메신저봇R은 비공식이다. 사양 변경·계정 제재 위험이 있으므로 연동부는 반드시 어댑터로 격리한다.
 - **카카오 공식 API 한계:** "나에게 보내기"/친구 대상만 가능하며 단톡방 발송은 불가. 단톡방은 메신저봇R 경로로만 지원한다.
+- **텔레그램:** 공식 Bot API로 Actions에서 그룹에 직접 발송한다(공기계 불필요). 봇 토큰이 API 주소에 들어가므로 오류 메시지·로그에 주소를 남기지 않는다.
 
 ## 2. 기술 스택 및 환경
 - **Language:** Python 3.11+ (수집·라우팅), JavaScript/Rhino (메신저봇R 스크립트)
@@ -44,7 +45,10 @@ src/
     collect_and_dispatch.py   # 수집 → 신규 판별 → 라우팅 → 발송 → 상태 저장
   infrastructure/
     collectors/      # NaverCafeCollector, ApartnerCollector
-    notifiers/       # SupabaseQueueNotifier, KakaoMemoNotifier
+    notifiers/       # ConsoleNotifier (dry-run)
+    supabase/        # SupabaseQueueNotifier(메신저봇R 큐), RecordedNotifier(직접 발송 + 큐 기록으로 중복 방지)
+    kakao/           # 나에게 보내기 (memo_delivery)
+    telegram/        # Bot API (telegram_delivery)
     repositories/    # SupabaseStateRepository
     config/          # routing_rules.json 로더 + 스키마 검증
   entrypoints/
@@ -132,6 +136,7 @@ tests/
 | `APARTNER_BASE_URL`, `APARTNER_ID`, `APARTNER_PASSWD` | Apartner Collector (단지 주소는 공개 저장소에 노출하지 않도록 환경변수로 받음. 매 실행 로그인 화면(`/v2/login`) 스크립트에서 Next.js 서버 액션 `loginAction` ID를 찾아 로그인, 세션 쿠키 `hp_access_token`) |
 | `KAKAO_REST_API_KEY` | 카카오 "나에게 보내기" (관리자 알림 + `kakao_memo` 대상). 없으면 관리자 알림은 로그로만 출력 |
 | `KAKAO_CLIENT_SECRET` | 선택. 카카오 앱에서 Client Secret을 켠 경우만 |
+| `TELEGRAM_BOT_TOKEN` | 텔레그램 대상(`type: telegram`, `chat_id`) 발송. 라우팅에 telegram 대상이 있는데 없으면 설정 오류(종료 코드 2). chat_id는 `python -m src.entrypoints.telegram_chat_id`로 확인 |
 | `ROUTING_RULES_JSON` | 라우팅 설정 JSON 본문 (Actions용, 없으면 `config/routing_rules.json` 파일 사용) |
 
 ## 9. 개발 워크플로우
