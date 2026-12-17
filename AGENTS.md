@@ -119,7 +119,7 @@ tests/
 - **Supabase 키 분리:** Actions는 `service_role` 키, 공기계 봇은 `anon` 키 + RLS(큐 조회·상태 갱신·heartbeat만 허용). 공기계에 `service_role` 키를 두지 않는다.
 - 로그에 작성자명·본문·토큰을 출력하지 않는다 (필요 시 마스킹).
 - **예외 분리:** `BusinessError`(파싱 실패, 설정 오류 등)와 `ExternalSystemError`(네트워크, 401/403 인증 만료 등)를 구분한다. (내장 `SystemError`와 이름 충돌을 피한다)
-- **관리자 에러 알림:** 동일 에러 키(소스+에러유형)는 `error_alert_log` 기준 6시간에 1회만 발송하고, 복구 시 "복구됨" 알림을 1회 보낸다.
+- **관리자 에러 알림:** 동일 에러 키(소스+에러유형)는 `error_alert_log` 기준 12시간에 1회만 발송하고, 복구 시 "복구됨" 알림을 1회 보낸다.
   - 채널은 카카오톡 "나에게 보내기" 고정이며, 발송 실패 시 종료 코드 1로 GitHub Actions 실패 메일이 예비 채널이 된다.
   - 기록은 발송 성공 후에만 저장한다 (발송 실패 시 다음 실행에서 재시도).
   - 카카오 토큰은 환경변수가 아닌 Supabase `kakao_token` 테이블(service_role 전용)에 두고 실행 시 자동 갱신한다. 최초 1회 로컬에서 `python -m src.entrypoints.kakao_login`으로 동의·저장한다 (Redirect URI `http://localhost:8765/callback`, 동의 항목 `talk_message`).

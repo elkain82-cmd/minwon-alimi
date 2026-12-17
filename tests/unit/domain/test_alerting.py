@@ -48,21 +48,20 @@ class TestNewProblem:
 
 class TestSuppression:
     def test_repeat_within_window_is_silent_but_counted(self):
-        plan = plan_alerts([APARTNER_DOWN], {"apartner"}, [record(ago=timedelta(hours=5))], NOW)
+        ago = timedelta(hours=11, minutes=59)
+        plan = plan_alerts([APARTNER_DOWN], {"apartner"}, [record(ago=ago)], NOW)
 
         assert plan.messages == ()
-        assert plan.silent_updates == (
-            AlertRecord(APARTNER_DOWN.key, NOW - timedelta(hours=5), 2, None),
-        )
+        assert plan.silent_updates == (AlertRecord(APARTNER_DOWN.key, NOW - ago, 2, None),)
 
     def test_reminder_after_window(self):
         plan = plan_alerts(
-            [APARTNER_DOWN], {"apartner"}, [record(ago=timedelta(hours=6), occurrences=36)], NOW
+            [APARTNER_DOWN], {"apartner"}, [record(ago=timedelta(hours=12), occurrences=72)], NOW
         )
 
         assert len(plan.messages) == 1
-        assert "37" in plan.messages[0].text
-        assert plan.messages[0].record == AlertRecord(APARTNER_DOWN.key, NOW, 37, None)
+        assert "73" in plan.messages[0].text
+        assert plan.messages[0].record == AlertRecord(APARTNER_DOWN.key, NOW, 73, None)
 
     def test_custom_interval(self):
         plan = plan_alerts(

@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 
 from src.domain.kst import KST
 
-DEFAULT_REMINDER_INTERVAL = timedelta(hours=6)
+DEFAULT_REMINDER_INTERVAL = timedelta(hours=12)
 DEFAULT_HEARTBEAT_TIMEOUT = timedelta(minutes=30)
 HEADER = "[민원알리미]"
 
